@@ -7,13 +7,13 @@ html, body { margin:0; min-height:100%; background:#050505; color:var(--ink);
 .page-loader { background:#000; height:100vh; overflow:hidden; }
 .stage { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
   width:min(100vw,177.78vh); aspect-ratio:16/9;
-  background:url(loading.png) center/cover no-repeat; }
+  background:url(loading.jpg) center/cover no-repeat; }
 .bar { position:absolute; left:38.6%; top:63.5%; width:22.7%; height:1.6%; }
 #bar-fill { display:block; height:100%; width:0; border-radius:99px; background:#fff;
   box-shadow:0 0 12px #fff, 0 0 2px #fff; }
 
 /* ---------- 2. приветствие (welcome.html) ---------- */
-.page-welcome { min-height:100vh; background:#000 url(bg.png) center/cover fixed no-repeat; }
+.page-welcome { min-height:100vh; background:#000 url(bg.jpg) center/cover fixed no-repeat; }
 .welcome-box { max-width:440px; padding:14vh 8vw 0; }
 .brand-title { margin:0 0 14px; font-size:clamp(40px,7vw,68px); font-weight:700; letter-spacing:.5px;
   background:linear-gradient(180deg,#fff,#9b9ea9); -webkit-background-clip:text; background-clip:text; color:transparent; }
@@ -30,7 +30,7 @@ html, body { margin:0; min-height:100%; background:#050505; color:var(--ink);
 .qbtn-mark svg { width:60%; height:60%; }
 
 /* ---------- 3. главная (home.html) ---------- */
-.page-home { min-height:100vh; background:#050505 url(home.png) center/cover fixed no-repeat; }
+.page-home { min-height:100vh; background:#050505 url(home.jpg) center/cover fixed no-repeat; }
 .page-home::before { content:""; position:fixed; inset:0; background:rgba(0,0,0,.72); pointer-events:none; }
 .home-inner { position:relative; z-index:1; max-width:980px; margin:0 auto; padding:22px 18px 60px; }
 header { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:22px; }
@@ -52,7 +52,7 @@ header h1 { margin:0; font-size:26px; font-weight:700; }
 .item h3 { margin:0 0 4px; font-size:16px; }
 .item p { margin:0 0 4px; font-size:15px; line-height:1.5; white-space:pre-wrap; }
 .app-tile { display:flex; align-items:center; gap:14px; text-decoration:none; color:var(--ink); }
-.app-icon { width:64px; height:64px; border-radius:16px; flex:none; background:#000 url(bg.png) center/cover;
+.app-icon { width:64px; height:64px; border-radius:16px; flex:none; background:#000 url(bg.jpg) center/cover;
   border:1px solid var(--line); display:grid; place-items:center; font:700 22px system-ui; color:#fff;
   letter-spacing:1px; transition:transform .2s; }
 .app-tile:hover .app-icon { transform:scale(1.05); }

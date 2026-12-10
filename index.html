@@ -11,15 +11,19 @@
   <div id="toast"></div>
 <script src="common.js"></script>
 <script>
-  // Загрузка → если вход уже есть, идём на главную, иначе на приветствие
+  // Загрузка и проверка входа идут параллельно. Переход происходит всегда,
+  // даже если сервер не отвечает (см. таймаут в common.js).
   (async function () {
     const loading = runLoader();
-    let me = null;
-    try { me = await handleCallback(); }
-    catch (e) { sessionStorage.setItem('ts_flash', e.message); }
-    const tok = localStorage.getItem('ts_token');
-    if (!me && tok) me = await fetchMe(tok).catch(() => null);
-    await loading;
+    const auth = (async () => {
+      try {
+        const u = await handleCallback();
+        if (u) return u;
+      } catch (e) { sessionStorage.setItem('ts_flash', e.message); }
+      const tok = localStorage.getItem('ts_token');
+      return tok ? await fetchMe(tok).catch(() => null) : null;
+    })();
+    const [, me] = await Promise.all([loading, auth.catch(() => null)]);
     location.replace(me ? 'home.html' : 'welcome.html');
   })();
 </script>

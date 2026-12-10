@@ -3,6 +3,14 @@ const APP_VERSION = '1.0.0';   // поднимайте при релизе вм�
 const CLIENT_ID = '28e427b8-f409-448e-b3b9-5f1a8059133c';
 const QUIK_CONNECT = 'https://ddss27799-cmd.github.io/tscompany/connect.html';
 const APP_URL = 'https://ddss27799-cmd.github.io/tscompany/';
+const NET_TIMEOUT = 8000;   // мс: если сервер не отвечает, страница не зависает
+
+// fetch с таймаутом
+function net(url, opts = {}) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), NET_TIMEOUT);
+  return fetch(url, { ...opts, signal: ctl.signal }).finally(() => clearTimeout(timer));
+}
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -48,7 +56,7 @@ async function handleCallback() {
   const saved = sessionStorage.getItem('quik_state');
   sessionStorage.removeItem('quik_state');
   if (!saved || saved !== state) throw new Error('Вход отменён: проверка не пройдена');
-  const r = await fetch('/api/quik-callback', {
+  const r = await net('/api/quik-callback', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code })
   });
   const data = await r.json().catch(() => ({}));
@@ -58,8 +66,9 @@ async function handleCallback() {
 }
 
 async function fetchMe(token) {
-  const r = await fetch('/api/me', { headers: { Authorization: 'Bearer ' + token } });
-  if (!r.ok) { localStorage.removeItem('ts_token'); return null; }
+  const r = await net('/api/me', { headers: { Authorization: 'Bearer ' + token } });
+  if (r.status === 401) localStorage.removeItem('ts_token');
+  if (!r.ok) return null;
   return (await r.json()).user;
 }
 
@@ -67,7 +76,7 @@ async function api(path, opts = {}) {
   const tok = localStorage.getItem('ts_token');
   const headers = { 'Content-Type': 'application/json' };
   if (tok) headers.Authorization = 'Bearer ' + tok;
-  const r = await fetch(path, { ...opts, headers });
+  const r = await net(path, { ...opts, headers });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.error || 'Ошибка сервера');
   return data;
@@ -84,7 +93,7 @@ function isNewer(a, b) {
 }
 async function checkUpdates() {
   try {
-    const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+    const r = await net('version.json?t=' + Date.now(), { cache: 'no-store' });
     const info = await r.json();
     if (info.version && isNewer(info.version, APP_VERSION)) {
       $('#update-text').textContent = 'Доступна версия ' + info.version + (info.notes ? ': ' + info.notes : '');
