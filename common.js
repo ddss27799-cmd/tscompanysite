@@ -3,13 +3,18 @@ const APP_VERSION = '1.0.0';   // поднимайте при релизе вм�
 const CLIENT_ID = '28e427b8-f409-448e-b3b9-5f1a8059133c';
 const QUIK_CONNECT = 'https://ddss27799-cmd.github.io/tscompany/connect.html';
 const APP_URL = 'https://ddss27799-cmd.github.io/tscompany/';
+// Адрес, где запущен server.js (НЕ GitHub Pages: там Node.js не работает).
+// Пример: 'https://tscompany-api.onrender.com'
+const API_BASE = 'https://YOUR-SERVER-ADDRESS';
 const NET_TIMEOUT = 8000;   // мс: если сервер не отвечает, страница не зависает
 
 // fetch с таймаутом
 function net(url, opts = {}) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), NET_TIMEOUT);
-  return fetch(url, { ...opts, signal: ctl.signal }).finally(() => clearTimeout(timer));
+  return fetch(url, { ...opts, signal: ctl.signal })
+    .catch(() => { throw new Error('Нет связи с сервером входа. Проверьте API_BASE в common.js'); })
+    .finally(() => clearTimeout(timer));
 }
 
 const $ = s => document.querySelector(s);
@@ -56,17 +61,17 @@ async function handleCallback() {
   const saved = sessionStorage.getItem('quik_state');
   sessionStorage.removeItem('quik_state');
   if (!saved || saved !== state) throw new Error('Вход отменён: проверка не пройдена');
-  const r = await net('/api/quik-callback', {
+  const r = await net(API_BASE + '/api/quik-callback', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code })
   });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error || 'Вход не подтверждён');
+  if (!r.ok) throw new Error(data.error || ('Сервер входа ответил ошибкой ' + r.status));
   localStorage.setItem('ts_token', data.token);
   return data.user;
 }
 
 async function fetchMe(token) {
-  const r = await net('/api/me', { headers: { Authorization: 'Bearer ' + token } });
+  const r = await net(API_BASE + '/api/me', { headers: { Authorization: 'Bearer ' + token } });
   if (r.status === 401) localStorage.removeItem('ts_token');
   if (!r.ok) return null;
   return (await r.json()).user;
@@ -76,7 +81,7 @@ async function api(path, opts = {}) {
   const tok = localStorage.getItem('ts_token');
   const headers = { 'Content-Type': 'application/json' };
   if (tok) headers.Authorization = 'Bearer ' + tok;
-  const r = await net(path, { ...opts, headers });
+  const r = await net(API_BASE + path, { ...opts, headers });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.error || 'Ошибка сервера');
   return data;

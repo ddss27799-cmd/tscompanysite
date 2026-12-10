@@ -18,6 +18,7 @@ const ADMIN_USERNAME = process.env.ADMIN_USERNAME || 'Timatik';
 const MOVES_PER_DAY = 5;
 const SESSION_DAYS = 30;
 const ROOT = __dirname;
+const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || 'https://ddss27799-cmd.github.io';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.json': 'application/json; charset=utf-8',
@@ -93,7 +94,10 @@ async function quikUser(code) {
     headers: { apikey: SUPA_ANON, 'Content-Type': 'application/json' },
     body: JSON.stringify({ p_client: CLIENT_ID, p_secret: CLIENT_SECRET, p_code: code }),
   });
-  if (!r.ok) throw httpError(401, 'Вход не подтверждён');
+  if (!r.ok) {
+    console.error('Quik verify failed:', r.status, await r.text());
+    throw httpError(401, 'Вход не подтверждён: проверьте QUIK_CLIENT_SECRET и SUPA_ANON_KEY на сервере');
+  }
   const rows = await r.json();
   return rows[0] || null; // user_id, username, display_name, avatar
 }
@@ -185,6 +189,11 @@ async function api(req, res, url) {
 
 /* ---------- сервер ---------- */
 const server = http.createServer(async (req, res) => {
+  // CORS: сайт на GitHub Pages обращается к этому серверу с другого домена
+  res.setHeader('Access-Control-Allow-Origin', ALLOWED_ORIGIN);
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
   try {
     const url = new URL(req.url, 'http://localhost');
     if (req.method === 'GET') {
