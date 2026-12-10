@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TScompany — главная</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body class="page-home">
+<div class="home-inner">
+  <header>
+    <h1>Добро пожаловать в TScompany</h1>
+    <div class="user-chip">
+      <img id="avatar" alt="" hidden>
+      <span id="hello"></span>
+      <button class="ghost" id="logout">Выйти</button>
+    </div>
+  </header>
+  <p class="lead">Здесь вы можете смотреть новости, получать бесплатные ходы для приложений и многое другое.</p>
+
+  <div class="grid">
+    <div class="card wide">
+      <h2>Новости</h2>
+      <div id="news"></div>
+    </div>
+
+    <div class="card">
+      <h2>Бесплатные ходы</h2>
+      <p class="muted">Забирайте ходы для приложений раз в сутки.</p>
+      <button class="primary" id="claim">Получить ходы</button>
+    </div>
+
+    <div class="card">
+      <h2>Приложение Quik</h2>
+      <a class="app-tile" href="https://ddss27799-cmd.github.io/tscompany/" target="_blank" rel="noopener">
+        <div class="app-icon">TS</div>
+        <div>
+          <div><b>TScompany App</b></div>
+          <div class="muted">Открыть приложение</div>
+        </div>
+      </a>
+    </div>
+
+    <div class="card wide">
+      <h2>Публикации</h2>
+      <form id="composer" hidden>
+        <textarea id="post-text" maxlength="2000" placeholder="Напишите пост..."></textarea>
+        <button class="primary" type="submit">Опубликовать</button>
+      </form>
+      <div id="posts"></div>
+    </div>
+  </div>
+</div>
+
+<div id="update-bar" hidden>
+  <span id="update-text"></span>
+  <button id="update-btn">Обновить</button>
+</div>
+<div id="toast"></div>
+
+<script src="assets/common.js"></script>
+<script>
+  (async function () {
+    const tok = localStorage.getItem('ts_token');
+    const me = tok ? await fetchMe(tok).catch(() => null) : null;
+    if (!me) { location.replace('welcome.html'); return; }
+
+    $('#hello').textContent = me.display_name || me.username;
+    if (me.avatar) { $('#avatar').src = me.avatar; $('#avatar').hidden = false; }
+    // Показ формы только для интерфейса; право публикации проверяет сервер
+    $('#composer').hidden = me.username !== 'Timatik';
+
+    loadNews(); loadPosts(); checkUpdates();
+    setInterval(checkUpdates, 5 * 60 * 1000);
+  })();
+
+  async function loadNews() {
+    const box = $('#news'); box.replaceChildren();
+    try {
+      const items = await api('/api/news');
+      if (!items.length) box.append(el('p', 'muted', 'Новостей пока нет'));
+      items.forEach(n => {
+        const d = el('article', 'item');
+        d.append(el('h3', '', n.title), el('p', '', n.body || ''), el('time', 'muted', fmtDate(n.created_at)));
+        box.append(d);
+      });
+    } catch (e) { box.append(el('p', 'muted', e.message)); }
+  }
+
+  async function loadPosts() {
+    const box = $('#posts'); box.replaceChildren();
+    try {
+      const items = await api('/api/posts');
+      if (!items.length) box.append(el('p', 'muted', 'Публикаций пока нет'));
+      items.forEach(p => {
+        const d = el('article', 'item');
+        d.append(el('p', '', p.text), el('time', 'muted', (p.display_name || p.username) + ' · ' + fmtDate(p.created_at)));
+        box.append(d);
+      });
+    } catch (e) { box.append(el('p', 'muted', e.message)); }
+  }
+
+  $('#claim').onclick = async () => {
+    const btn = $('#claim');
+    try {
+      const d = await api('/api/claim-moves', { method: 'POST' });
+      toast('Получено ходов: ' + d.amount);
+      btn.disabled = true; btn.textContent = 'Получено сегодня';
+    } catch (e) {
+      toast(e.message);
+      if (e.message.includes('сегодня')) { btn.disabled = true; btn.textContent = 'Получено сегодня'; }
+    }
+  };
+
+  $('#composer').addEventListener('submit', async e => {
+    e.preventDefault();
+    const text = $('#post-text').value.trim();
+    if (!text) return;
+    try {
+      await api('/api/posts', { method: 'POST', body: JSON.stringify({ text }) });
+      $('#post-text').value = '';
+      toast('Опубликовано');
+      loadPosts();
+    } catch (err) { toast(err.message); }
+  });
+
+  $('#logout').onclick = () => { localStorage.removeItem('ts_token'); location.replace('welcome.html'); };
+  $('#update-btn').onclick = () => location.reload();
+</script>
+</body>
+</html>

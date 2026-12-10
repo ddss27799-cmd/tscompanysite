@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TScompany — вход</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body class="page-welcome">
+  <main class="welcome-box">
+    <h1 class="brand-title">TScompany</h1>
+    <p class="welcome-text">Добро пожаловать в TScompany, войдите через</p>
+    <a class="qbtn" id="quik-btn" href="#">
+      <span class="qbtn-mark"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6" fill="none" stroke="#fff" stroke-width="2.6"/><path d="M15.5 15.5L20 20" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg></span>
+      Войти через Quik
+    </a>
+  </main>
+  <div id="toast"></div>
+<script src="assets/common.js"></script>
+<script>
+  $('#quik-btn').addEventListener('click', e => { e.preventDefault(); startQuik(); });
+
+  (async function () {
+    const flash = sessionStorage.getItem('ts_flash');
+    sessionStorage.removeItem('ts_flash');
+    try {
+      const me = await handleCallback();           // возврат из Quik
+      if (me) { location.replace('home.html'); return; }
+    } catch (e) { toast(e.message); }
+    const tok = localStorage.getItem('ts_token');
+    if (tok && await fetchMe(tok).catch(() => null)) { location.replace('home.html'); return; }
+    if (flash) toast(flash);
+  })();
+</script>
+</body>
+</html>
