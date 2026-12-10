@@ -9,7 +9,7 @@ const path = require('path');
 const crypto = require('crypto');
 
 const PORT = process.env.PORT || 3000;
-const SUPA_URL = process.env.SUPA_URL || 'https://tdzumkljkyihugzidiui.supabase.co';
+const SUPA_URL = process.env.SUPA_URL || 'https://tknqsggjidearkzjgiuo.supabase.co';
 const SUPA_SERVICE = process.env.SUPABASE_SERVICE_KEY;  // secret/service-ключ (только сервер)
 const ADMIN_USERNAME = process.env.ADMIN_USERNAME || 'Timatik';
 const MOVES_PER_DAY = 5;
