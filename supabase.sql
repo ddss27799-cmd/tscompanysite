@@ -150,3 +150,6 @@ grant execute on function public.ts_logout(text)               to anon, authenti
 -- Пример новости
 insert into ts_news (title, body) values
   ('Добро пожаловать', 'Мы запустили TScompany. Следите за новостями здесь.');
+
+-- Обновить кэш схемы API (иначе Supabase не видит новые функции: "Could not find the function ... in the schema cache")
+notify pgrst, 'reload schema';

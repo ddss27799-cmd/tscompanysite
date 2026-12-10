@@ -2,7 +2,7 @@
 const APP_VERSION = '1.0.0';   // поднимайте при релизе вместе с version.json
 // Supabase: вход идёт через SQL-функции. Публичный ключ безопасно хранить в коде.
 const SUPA_URL = 'https://tdzumkljkyihugzidiui.supabase.co';
-const SUPA_KEY = 'sb_publishable_mRU8lKiQKtC_kGrSO-ILqw_u70pKHo4';
+const SUPA_KEY = 'sb_publishable_3TfTh6bvDeSxTRjrTymmeQ_1UR9-rdb';
 const NET_TIMEOUT = 8000;      // мс: сервер не отвечает — страница не зависает
 
 const $ = s => document.querySelector(s);
