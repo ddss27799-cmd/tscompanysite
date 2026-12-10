@@ -23,14 +23,14 @@ const MIME = {
   '.html': 'text/html; charset=utf-8', '.json': 'application/json; charset=utf-8',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.css': 'text/css', '.js': 'text/javascript',
 };
-// Какие файлы отдаём наружу. '..' запрещён, чтобы нельзя было выйти из папки проекта.
+// Какие файлы отдаём наружу. Только явный список, чтобы server.js и остальное не были доступны.
 function staticPath(p) {
-  if (p.includes('..')) return null;
-  if (p === '/') return 'index.html';
-  if (/^\/(index|welcome|home)\.html$/.test(p)) return p.slice(1);
-  if (p === '/version.json') return 'version.json';
-  if (/^\/(assets|img)\/[\w\-.]+\.(css|js|png|jpg)$/.test(p)) return p.slice(1);
-  return null;
+  const allowed = {
+    '/': 'index.html', '/index.html': 'index.html', '/welcome.html': 'welcome.html',
+    '/home.html': 'home.html', '/version.json': 'version.json', '/style.css': 'style.css',
+    '/common.js': 'common.js', '/loading.png': 'loading.png', '/bg.png': 'bg.png', '/home.png': 'home.png',
+  };
+  return allowed[p] || null;   // server.js и supabase.sql наружу не отдаём
 }
 
 /* ---------- утилиты ---------- */
