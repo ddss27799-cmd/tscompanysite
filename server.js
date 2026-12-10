@@ -1,6 +1,6 @@
 // server.js — Node.js 18+ (fetch встроен), без внешних пакетов.
 // Запуск:
-//   QUIK_CLIENT_SECRET=... SUPA_ANON_KEY=... SUPABASE_SERVICE_KEY=... node server.js
+//   SUPABASE_SERVICE_KEY=... node server.js   (вход теперь в Edge Function auth)
 // Все секреты только в переменных окружения, не в коде.
 
 const http = require('http');
@@ -10,10 +10,7 @@ const crypto = require('crypto');
 
 const PORT = process.env.PORT || 3000;
 const SUPA_URL = process.env.SUPA_URL || 'https://tdzumkljkyihugzidiui.supabase.co';
-const SUPA_ANON = process.env.SUPA_ANON_KEY;            // publishable-ключ (для RPC Quik)
 const SUPA_SERVICE = process.env.SUPABASE_SERVICE_KEY;  // secret/service-ключ (только сервер)
-const CLIENT_ID = '28e427b8-f409-448e-b3b9-5f1a8059133c';
-const CLIENT_SECRET = process.env.QUIK_CLIENT_SECRET;
 const ADMIN_USERNAME = process.env.ADMIN_USERNAME || 'Timatik';
 const MOVES_PER_DAY = 5;
 const SESSION_DAYS = 30;
@@ -87,21 +84,6 @@ async function sb(method, table, { query = '', body, prefer } = {}) {
   return data;
 }
 
-/* ---------- Quik ---------- */
-async function quikUser(code) {
-  const r = await fetch(SUPA_URL + '/rest/v1/rpc/quik_verify_code', {
-    method: 'POST',
-    headers: { apikey: SUPA_ANON, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ p_client: CLIENT_ID, p_secret: CLIENT_SECRET, p_code: code }),
-  });
-  if (!r.ok) {
-    console.error('Quik verify failed:', r.status, await r.text());
-    throw httpError(401, 'Вход не подтверждён: проверьте QUIK_CLIENT_SECRET и SUPA_ANON_KEY на сервере');
-  }
-  const rows = await r.json();
-  return rows[0] || null; // user_id, username, display_name, avatar
-}
-
 /* ---------- сессии ---------- */
 async function currentSession(req) {
   const h = req.headers.authorization || '';
@@ -130,25 +112,6 @@ async function api(req, res, url) {
     }));
   }
 
-  // Вход: фронт передаёт code после проверки state (state сравнивается в браузере с sessionStorage)
-  if (m === 'POST' && p === '/api/quik-callback') {
-    const { code } = await readJson(req);
-    if (!code) throw httpError(400, 'Нет code');
-    const u = await quikUser(code);
-    if (!u) throw httpError(401, 'Вход не удался');
-
-    const token = crypto.randomBytes(32).toString('hex');   // отдаём клиенту
-    await sb('POST', 'ts_sessions', {
-      prefer: 'return=minimal',
-      body: {
-        token_hash: sha256(token), user_id: u.user_id, username: u.username,
-        display_name: u.display_name, avatar: u.avatar,
-        expires_at: new Date(Date.now() + SESSION_DAYS * 864e5).toISOString(),
-      },
-    });
-    return send(res, 200, { token, user: pubUser(u) });
-  }
-
   if (m === 'GET' && p === '/api/me') {
     const s = await currentSession(req);
     return send(res, 200, { user: pubUser(s) });
@@ -157,7 +120,7 @@ async function api(req, res, url) {
   // Публикации: право проверяется на сервере, а не в браузере
   if (m === 'POST' && p === '/api/posts') {
     const s = await currentSession(req);
-    if (s.username !== ADMIN_USERNAME) throw httpError(403, `Публиковать может только ${ADMIN_USERNAME}`);
+    if (s.username.toLowerCase() !== ADMIN_USERNAME.toLowerCase()) throw httpError(403, `Публиковать может только ${ADMIN_USERNAME}`);
     const { text } = await readJson(req);
     const clean = String(text || '').trim();
     if (!clean || clean.length > 2000) throw httpError(400, 'Текст от 1 до 2000 символов');

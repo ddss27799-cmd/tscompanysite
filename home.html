@@ -68,7 +68,7 @@
     $('#hello').textContent = me.display_name || me.username;
     if (me.avatar) { $('#avatar').src = me.avatar; $('#avatar').hidden = false; }
     // Показ формы только для интерфейса; право публикации проверяет сервер
-    $('#composer').hidden = me.username !== 'Timatik';
+    $('#composer').hidden = me.username.toLowerCase() !== 'timatik';
 
     loadNews(); loadPosts(); checkUpdates();
     setInterval(checkUpdates, 5 * 60 * 1000);
@@ -124,7 +124,7 @@
     } catch (err) { toast(err.message); }
   });
 
-  $('#logout').onclick = () => { localStorage.removeItem('ts_token'); location.replace('welcome.html'); };
+  $('#logout').onclick = async () => { await logout(); location.replace('welcome.html'); };
   $('#update-btn').onclick = () => location.reload();
 </script>
 </body>

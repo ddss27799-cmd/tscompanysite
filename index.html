@@ -17,19 +17,12 @@
   <div id="toast"></div>
 <script src="common.js"></script>
 <script>
-  // Загрузка и проверка входа идут параллельно. Переход происходит всегда,
-  // даже если сервер не отвечает (см. таймаут в common.js).
+  // Загрузка и проверка сессии идут параллельно. Переход всегда происходит.
   (async function () {
     const loading = runLoader();
-    const auth = (async () => {
-      try {
-        const u = await handleCallback();
-        if (u) return u;
-      } catch (e) { sessionStorage.setItem('ts_flash', e.message); }
-      const tok = localStorage.getItem('ts_token');
-      return tok ? await fetchMe(tok).catch(() => null) : null;
-    })();
-    const [, me] = await Promise.all([loading, auth.catch(() => null)]);
+    const tok = localStorage.getItem('ts_token');
+    const me = tok ? await fetchMe(tok).catch(() => null) : null;
+    await loading;
     location.replace(me ? 'home.html' : 'welcome.html');
   })();
 </script>

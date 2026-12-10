@@ -9,27 +9,50 @@
 <body class="page-welcome">
   <main class="welcome-box">
     <h1 class="brand-title">TScompany</h1>
-    <p class="welcome-text">Добро пожаловать в TScompany, войдите через</p>
-    <a class="qbtn" id="quik-btn" href="#">
-      <span class="qbtn-mark"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6" fill="none" stroke="#fff" stroke-width="2.6"/><path d="M15.5 15.5L20 20" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg></span>
-      Войти через Quik
-    </a>
+    <p class="welcome-text" id="intro">Добро пожаловать в TScompany. Войдите в аккаунт.</p>
+    <form id="auth-form" class="auth-form">
+      <input id="f-username" placeholder="Логин" autocomplete="username" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+">
+      <input id="f-display" placeholder="Имя (необязательно)" maxlength="40" hidden>
+      <input id="f-password" type="password" placeholder="Пароль" autocomplete="current-password" required minlength="6" maxlength="100">
+      <button class="primary" id="submit-btn" type="submit">Войти</button>
+    </form>
+    <button class="link-btn" id="switch-btn" type="button">Нет аккаунта? Зарегистрироваться</button>
   </main>
   <div id="toast"></div>
 <script src="common.js"></script>
 <script>
-  $('#quik-btn').addEventListener('click', e => { e.preventDefault(); startQuik(); });
+  let mode = 'login';
 
-  (async function () {
-    const flash = sessionStorage.getItem('ts_flash');
-    sessionStorage.removeItem('ts_flash');
+  function setMode(m) {
+    mode = m;
+    const reg = m === 'register';
+    $('#f-display').hidden = !reg;
+    $('#f-password').setAttribute('autocomplete', reg ? 'new-password' : 'current-password');
+    $('#submit-btn').textContent = reg ? 'Зарегистрироваться' : 'Войти';
+    $('#switch-btn').textContent = reg ? 'Уже есть аккаунт? Войти' : 'Нет аккаунта? Зарегистрироваться';
+  }
+  $('#switch-btn').onclick = () => setMode(mode === 'login' ? 'register' : 'login');
+
+  $('#auth-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const username = $('#f-username').value.trim();
+    const password = $('#f-password').value;
+    $('#submit-btn').disabled = true;
     try {
-      const me = await handleCallback();           // возврат из Quik
-      if (me) { location.replace('home.html'); return; }
-    } catch (e) { toast(e.message); }
+      if (mode === 'register') await register(username, password, $('#f-display').value.trim());
+      else await login(username, password);
+      location.replace('home.html');
+    } catch (err) {
+      toast(err.message);
+    } finally {
+      $('#submit-btn').disabled = false;
+    }
+  });
+
+  // Если уже вошли, сразу на главную
+  (async function () {
     const tok = localStorage.getItem('ts_token');
-    if (tok && await fetchMe(tok).catch(() => null)) { location.replace('home.html'); return; }
-    if (flash) toast(flash);
+    if (tok && await fetchMe(tok).catch(() => null)) location.replace('home.html');
   })();
 </script>
 </body>
