@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050506">
+<title>TScompany — подарки и лидерборд</title>
+<link rel="stylesheet" href="style.css?v=3">
+</head>
+<body class="page-app">
+<div id="topbar"></div>
+<main class="wrap">
+
+  <!-- ===== ПОДАРКИ ===== -->
+  <section id="view-gifts">
+    <div class="hero">
+      <h1>Подарки</h1>
+      <p>Забирайте призы, копите очки и попадайте в лидерборд. Для этого нужен Quik-аккаунт.</p>
+    </div>
+
+    <div class="card creator" id="creator" hidden>
+      <div class="card-head">
+        <div><h2>Панель создателя</h2><span class="muted">Видно только вам</span></div>
+        <button class="btn primary small" id="creator-toggle" type="button">+ Выложить подарок</button>
+      </div>
+      <form id="gift-form" class="form-grid" hidden>
+        <label class="field">Название<input id="g-title" maxlength="80" required placeholder="Например: Новогодний сюрприз"></label>
+        <label class="field">Приз<input id="g-prize" maxlength="80" required placeholder="Например: +50 ходов"></label>
+        <label class="field full">Описание<textarea id="g-desc" maxlength="500" placeholder="Коротко о подарке"></textarea></label>
+        <label class="field full">Картинка (ссылка https://..., необязательно)<input id="g-image" maxlength="500" placeholder="https://..."></label>
+        <label class="field">Редкость
+          <select id="g-rarity">
+            <option value="common">Обычный</option>
+            <option value="rare">Редкий</option>
+            <option value="epic">Эпический</option>
+            <option value="legendary">Легендарный</option>
+          </select>
+        </label>
+        <label class="field">Очки в лидерборд<input id="g-points" type="number" min="0" max="100000" value="10"></label>
+        <label class="field">Сколько человек могут забрать (пусто — без лимита)<input id="g-max" type="number" min="1" placeholder="Без лимита"></label>
+        <label class="field">Действует до (необязательно)<input id="g-exp" type="datetime-local"></label>
+        <div class="full"><button class="btn primary" type="submit" id="g-submit">Выложить подарок</button></div>
+      </form>
+    </div>
+
+    <div class="section-bar"><h2>Доступные подарки</h2><span class="muted" id="gift-count"></span></div>
+    <div class="gift-grid" id="gifts"></div>
+  </section>
+
+  <!-- ===== ЛИДЕРБОРД ===== -->
+  <section id="view-top" hidden>
+    <div class="hero">
+      <h1>Лидерборд</h1>
+      <p>Рейтинг по очкам за забранные подарки. <span id="players"></span></p>
+    </div>
+    <div id="me-box"></div>
+    <div class="podium" id="podium"></div>
+    <div class="lb" id="lb"></div>
+  </section>
+
+</main>
+
+<div id="toast"></div>
+<script src="common.js?v=3"></script>
+<script>
+  let ME = null, VIEW = 'gifts';
+  const RARITY = { common: 'Обычный', rare: 'Редкий', epic: 'Эпический', legendary: 'Легендарный' };
+  const SVG_GIFT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg>';
+  const SVG_STAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>';
+  const plural = (n, a, b, c) => { const m = n % 100, d = n % 10; return (m > 10 && m < 15) ? c : d === 1 ? a : (d > 1 && d < 5) ? b : c; };
+  const pts = n => n + ' ' + plural(n, 'очко', 'очка', 'очков');
+
+  /* ---------- переключение разделов ---------- */
+  function show(view) {
+    VIEW = view;
+    $('#view-gifts').hidden = view !== 'gifts';
+    $('#view-top').hidden = view !== 'top';
+    renderTopbar(view === 'top' ? 'top' : 'gifts', ME);
+    if (view === 'top') loadTop();
+  }
+  window.addEventListener('hashchange', () => show(location.hash === '#top' ? 'top' : 'gifts'));
+
+  /* ---------- подарки ---------- */
+  function giftCard(g, i) {
+    const card = el('article', 'gift ' + g.rarity + (g.claimed ? ' done' : ''));
+    card.style.animationDelay = Math.min(i, 8) * 50 + 'ms';
+
+    const art = el('div', 'gift-art');
+    if (g.image && /^https:\/\//i.test(g.image)) { const img = new Image(); img.src = g.image; img.alt = ''; img.loading = 'lazy'; art.append(img); }
+    else art.innerHTML = SVG_GIFT;
+    art.prepend(el('span', 'rarity', RARITY[g.rarity]), el('span', 'gift-pts', '+' + pts(g.points)));
+
+    const body = el('div', 'gift-body');
+    body.append(el('h3', '', g.title));
+    if (g.description) body.append(el('p', '', g.description));
+
+    const prize = el('div', 'prize'); prize.innerHTML = SVG_STAR;
+    const pt = el('div'); pt.append(el('small', '', 'Приз'), document.createTextNode(g.prize)); prize.append(pt);
+    body.append(prize);
+
+    const soldOut = g.max_claims != null && g.claimed_count >= g.max_claims;
+    if (g.max_claims != null) {
+      const bar = el('div', 'progress'), fill = document.createElement('i');
+      fill.style.width = Math.min(100, g.claimed_count / g.max_claims * 100) + '%'; bar.append(fill); body.append(bar);
+    }
+    const meta = el('div', 'gift-meta');
+    meta.append(el('span', '', g.max_claims != null ? 'Забрали ' + g.claimed_count + ' из ' + g.max_claims : 'Забрали: ' + g.claimed_count),
+                el('span', '', g.expires_at ? (g.expired ? 'Истёк' : 'до ' + fmtShort(g.expires_at)) : 'Без срока'));
+    body.append(meta);
+
+    const actions = el('div', 'gift-actions');
+    const btn = el('button', 'btn primary');
+    if (g.claimed) { btn.textContent = 'Забрано ✓'; btn.disabled = true; }
+    else if (g.expired) { btn.textContent = 'Время вышло'; btn.disabled = true; }
+    else if (soldOut) { btn.textContent = 'Всё разобрали'; btn.disabled = true; }
+    else { btn.textContent = ME ? 'Забрать подарок' : 'Войти и забрать'; btn.onclick = () => claim(g, btn); }
+    actions.append(btn);
+    if (isAdmin(ME)) {
+      const del = el('button', 'btn danger small', 'Удалить');
+      del.onclick = async () => {
+        if (!confirm('Удалить подарок «' + g.title + '»? Очки за него тоже пропадут.')) return;
+        try { await rpc('gifts', 'ts_gift_delete', { p_token: token(), p_id: g.id }); toast('Подарок удалён', 'ok'); loadGifts(); }
+        catch (e) { toast(e.message, 'err'); }
+      };
+      actions.append(del);
+    }
+    body.append(actions);
+    card.append(art, body);
+    return card;
+  }
+
+  async function loadGifts() {
+    const box = $('#gifts');
+    try {
+      const list = await rpc('gifts', 'ts_gifts_list', { p_token: token() || null });
+      box.replaceChildren();
+      $('#gift-count').textContent = list.length ? 'Всего: ' + list.length : '';
+      if (!list.length) { const e = el('div', 'empty', 'Подарков пока нет. Загляните позже!'); e.style.gridColumn = '1/-1'; box.append(e); return; }
+      list.forEach((g, i) => box.append(giftCard(g, i)));
+    } catch (e) {
+      box.replaceChildren(); const x = el('div', 'empty', e.message); x.style.gridColumn = '1/-1'; box.append(x);
+    }
+  }
+
+  async function claim(g, btn) {
+    if (!ME) { openAuth(async me => { ME = me; renderTopbar(VIEW, ME); $('#creator').hidden = !isAdmin(ME); await loadGifts(); }); return; }
+    btn.disabled = true;
+    try {
+      const d = await rpc('gifts', 'ts_gift_claim', { p_token: token(), p_gift_id: g.id });
+      toast('Вы получили: ' + d.prize + ' (+' + pts(d.points) + ')', 'ok');
+    } catch (e) { toast(e.message, 'err'); }
+    loadGifts();
+  }
+
+  /* ---------- создатель ---------- */
+  $('#creator-toggle').onclick = () => {
+    const f = $('#gift-form'); f.hidden = !f.hidden;
+    $('#creator').classList.toggle('open', !f.hidden);
+    $('#creator-toggle').textContent = f.hidden ? '+ Выложить подарок' : 'Свернуть';
+    if (!f.hidden) $('#g-title').focus();
+  };
+  $('#gift-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = $('#g-submit'); btn.disabled = true;
+    const exp = $('#g-exp').value;
+    try {
+      await rpc('gifts', 'ts_gift_add', {
+        p_token: token(),
+        p_title: $('#g-title').value.trim(),
+        p_description: $('#g-desc').value.trim(),
+        p_prize: $('#g-prize').value.trim(),
+        p_image: $('#g-image').value.trim() || null,
+        p_rarity: $('#g-rarity').value,
+        p_points: parseInt($('#g-points').value || '0', 10),
+        p_max_claims: $('#g-max').value ? parseInt($('#g-max').value, 10) : null,
+        p_expires_at: exp ? new Date(exp).toISOString() : null,
+      });
+      e.target.reset(); $('#g-points').value = 10;
+      toast('Подарок выложен', 'ok'); loadGifts();
+    } catch (err) { toast(err.message, 'err'); }
+    btn.disabled = false;
+  });
+
+  /* ---------- лидерборд ---------- */
+  function podiumCell(u, place) {
+    const d = el('div', 'pod p' + place);
+    d.append(el('div', 'medal', String(place)), avatarEl(u, place === 1 ? 64 : 52), el('div', 'nm', nameOf(u)));
+    const p = el('div', 'pt', String(u.points)); p.append(el('small', '', ' очков')); d.append(p);
+    return d;
+  }
+  async function loadTop() {
+    try {
+      const d = await rpc('gifts', 'ts_leaderboard', { p_token: token() || null, p_limit: 50 });
+      const top = d.top || [];
+      $('#players').textContent = d.players ? 'Игроков: ' + d.players + '.' : '';
+
+      const meBox = $('#me-box'); meBox.replaceChildren();
+      if (ME && d.me) {
+        const c = el('div', 'me-card');
+        const meta = el('div', 'meta'); meta.append(el('div', 'muted', 'Ваше место'), el('div', 'big', '#' + d.me.rank));
+        const right = el('div'); right.style.textAlign = 'right';
+        right.append(el('div', 'big', String(d.me.points)), el('div', 'muted', 'очков · подарков: ' + d.me.gifts));
+        c.append(avatarEl(ME, 48), meta, right); meBox.append(c);
+      } else if (ME) {
+        meBox.append(el('div', 'me-card', 'Заберите первый подарок, чтобы попасть в лидерборд.'));
+      } else {
+        const c = el('div', 'me-card'); const t = el('div', 'meta', 'Войдите, чтобы увидеть своё место в рейтинге.');
+        const b = el('button', 'btn primary small', 'Войти через Quik'); b.onclick = () => openAuth();
+        c.append(t, b); meBox.append(c);
+      }
+
+      const pod = $('#podium'); pod.replaceChildren();
+      if (top.length >= 3) { pod.hidden = false; pod.append(podiumCell(top[1], 2), podiumCell(top[0], 1), podiumCell(top[2], 3)); }
+      else pod.hidden = true;
+
+      const lb = $('#lb'); lb.replaceChildren();
+      const rest = top.length >= 3 ? top.slice(3) : top;
+      if (!top.length) { lb.append(el('div', 'empty', 'Пока никого нет. Станьте первым — заберите подарок!')); return; }
+      rest.forEach(u => {
+        const row = el('div', 'lb-row' + (ME && u.user_id === ME.user_id ? ' me' : ''));
+        const name = el('div', 'lb-name', nameOf(u)); name.append(el('small', '', 'подарков: ' + u.gifts));
+        row.append(el('div', 'lb-rank', String(u.rank)), avatarEl(u, 38), name, el('div', 'lb-pts', pts(u.points)));
+        lb.append(row);
+      });
+      if (!rest.length) lb.append(el('div', 'empty', 'Остальные места появятся, когда подарки заберут ещё игроки.'));
+    } catch (e) { $('#lb').replaceChildren(el('div', 'empty', e.message)); }
+  }
+
+  /* ---------- старт ---------- */
+  (async function () {
+    ME = token() ? await fetchMe().catch(() => null) : null;
+    $('#creator').hidden = !isAdmin(ME);
+    show(location.hash === '#top' ? 'top' : 'gifts');
+    loadGifts();
+  })();
+</script>
+</body>
+</html>

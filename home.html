@@ -3,54 +3,63 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050506">
 <title>TScompany — главная</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
-<body class="page-home">
-<div class="home-inner">
-  <header>
-    <h1>Добро пожаловать в TScompany</h1>
-    <div class="user-chip">
-      <img id="avatar" alt="" hidden>
-      <span id="hello"></span>
-      <button class="ghost" id="logout">Выйти</button>
-    </div>
-  </header>
-  <p class="lead">Здесь вы можете смотреть новости, получать бесплатные ходы для приложений и многое другое.</p>
+<body class="page-app">
+<div id="topbar"></div>
+<main class="wrap">
+  <section class="hero">
+    <h1 id="hello">Добро пожаловать</h1>
+    <p>Новости, бесплатные ходы, подарки с призами и лидерборд — всё здесь.</p>
+  </section>
 
   <div class="grid">
-    <div class="card wide">
-      <h2>Новости</h2>
-      <div id="news"></div>
+    <div class="card wide promo">
+      <div>
+        <h2>Подарки и лидерборд</h2>
+        <p class="sub" style="margin:0">Забирайте призы, копите очки и поднимайтесь в рейтинге.</p>
+      </div>
+      <a class="btn primary" href="gifts.html" style="text-decoration:none">Открыть подарки</a>
     </div>
 
     <div class="card">
       <h2>Бесплатные ходы</h2>
-      <p class="muted">Забирайте ходы для приложений раз в сутки.</p>
-      <button class="primary" id="claim">Получить ходы</button>
+      <p class="sub">Забирайте ходы для приложений раз в сутки.</p>
+      <div class="stat"><b id="moves-total">0</b><span class="muted">ходов получено всего</span></div>
+      <button class="btn primary block" id="claim">Получить ходы</button>
     </div>
 
     <div class="card">
       <h2>Приложение Quik</h2>
-      <a class="app-tile" href="https://ddss27799-cmd.github.io/tscompany/" target="_blank" rel="noopener">
+      <p class="sub">Откройте приложение с вашим аккаунтом.</p>
+      <a class="link-card" id="app-link" target="_blank" rel="noopener">
         <div class="app-icon">TS</div>
-        <div>
-          <div><b>TScompany App</b></div>
-          <div class="muted">Открыть приложение</div>
-        </div>
+        <div><b>TScompany App</b><div class="muted">Открыть приложение</div></div>
       </a>
     </div>
 
     <div class="card wide">
-      <h2>Публикации</h2>
-      <form id="composer" hidden>
-        <textarea id="post-text" maxlength="2000" placeholder="Напишите пост..."></textarea>
-        <button class="primary" type="submit">Опубликовать</button>
+      <div class="card-head"><h2>Новости</h2></div>
+      <form id="news-form" class="auth-form" hidden style="margin-bottom:16px">
+        <input id="news-title" placeholder="Заголовок новости" maxlength="120">
+        <textarea id="news-body" maxlength="2000" placeholder="Текст (необязательно)"></textarea>
+        <button class="btn primary" type="submit" style="align-self:flex-start">Опубликовать новость</button>
       </form>
-      <div id="posts"></div>
+      <div id="news"><div class="skeleton"></div><div class="skeleton" style="width:70%"></div></div>
+    </div>
+
+    <div class="card wide">
+      <div class="card-head"><h2>Публикации</h2></div>
+      <form id="composer" class="auth-form" hidden style="margin-bottom:16px">
+        <textarea id="post-text" maxlength="2000" placeholder="Напишите пост..."></textarea>
+        <button class="btn primary" type="submit" style="align-self:flex-start">Опубликовать</button>
+      </form>
+      <div id="posts"><div class="skeleton"></div><div class="skeleton" style="width:60%"></div></div>
     </div>
   </div>
-</div>
+</main>
 
 <div id="update-bar" hidden>
   <span id="update-text"></span>
@@ -58,57 +67,72 @@
 </div>
 <div id="toast"></div>
 
-<script src="common.js?v=2"></script>
+<script src="common.js?v=3"></script>
 <script>
+  let ME = null;
+  $('#app-link').href = APP_LINK;
+
   (async function () {
-    const tok = localStorage.getItem('ts_token');
-    const me = tok ? await fetchMe(tok).catch(() => null) : null;
-    if (!me) { location.replace('welcome.html'); return; }
-
-    $('#hello').textContent = me.display_name || me.username;
-    if (me.avatar) { $('#avatar').src = me.avatar; $('#avatar').hidden = false; }
-    // Показ формы только для интерфейса; право публикации проверяет сервер
-    $('#composer').hidden = me.username.toLowerCase() !== 'timatik';
-
-    loadNews(); loadPosts(); checkUpdates();
+    ME = token() ? await fetchMe().catch(() => null) : null;
+    if (!ME) { location.replace('welcome.html'); return; }
+    renderTopbar('home', ME);
+    $('#hello').textContent = 'Привет, ' + nameOf(ME) + '!';
+    // Форма только для интерфейса; право публикации проверяет база
+    $('#composer').hidden = !isAdmin(ME);
+    $('#news-form').hidden = !isAdmin(ME);
+    loadNews(); loadPosts(); loadMoves(); checkUpdates();
     setInterval(checkUpdates, 5 * 60 * 1000);
   })();
 
+  function fail(box, e) { box.replaceChildren(el('p', 'muted', e.message)); }
+
   async function loadNews() {
-    const box = $('#news'); box.replaceChildren();
+    const box = $('#news');
     try {
-      const items = await api('/api/news');
+      const items = await rpc('main', 'ts_news_list');
+      box.replaceChildren();
       if (!items.length) box.append(el('p', 'muted', 'Новостей пока нет'));
       items.forEach(n => {
         const d = el('article', 'item');
-        d.append(el('h3', '', n.title), el('p', '', n.body || ''), el('time', 'muted', fmtDate(n.created_at)));
+        d.append(el('h3', '', n.title), el('p', '', n.body || ''), el('time', '', fmtDate(n.created_at)));
         box.append(d);
       });
-    } catch (e) { box.append(el('p', 'muted', e.message)); }
+    } catch (e) { fail(box, e); }
   }
 
   async function loadPosts() {
-    const box = $('#posts'); box.replaceChildren();
+    const box = $('#posts');
     try {
-      const items = await api('/api/posts');
+      const items = await rpc('main', 'ts_posts_list');
+      box.replaceChildren();
       if (!items.length) box.append(el('p', 'muted', 'Публикаций пока нет'));
       items.forEach(p => {
         const d = el('article', 'item');
-        d.append(el('p', '', p.text), el('time', 'muted', (p.display_name || p.username) + ' · ' + fmtDate(p.created_at)));
+        d.append(el('p', '', p.text), el('time', '', (p.display_name || p.username) + ' · ' + fmtDate(p.created_at)));
         box.append(d);
       });
-    } catch (e) { box.append(el('p', 'muted', e.message)); }
+    } catch (e) { fail(box, e); }
   }
 
-  $('#claim').onclick = async () => {
-    const btn = $('#claim');
+  function setClaimed(done) {
+    const b = $('#claim');
+    b.disabled = done; b.textContent = done ? 'Получено сегодня' : 'Получить ходы';
+  }
+  async function loadMoves() {
     try {
-      const d = await api('/api/claim-moves', { method: 'POST' });
-      toast('Получено ходов: ' + d.amount);
-      btn.disabled = true; btn.textContent = 'Получено сегодня';
+      const s = await rpc('main', 'ts_moves_status', { p_token: token() });
+      $('#moves-total').textContent = s.total;
+      setClaimed(s.claimed_today);
+    } catch (e) { /* не критично */ }
+  }
+  $('#claim').onclick = async () => {
+    try {
+      const d = await rpc('main', 'ts_claim_moves', { p_token: token() });
+      toast('Получено ходов: ' + d.amount, 'ok');
+      loadMoves();
     } catch (e) {
-      toast(e.message);
-      if (e.message.includes('сегодня')) { btn.disabled = true; btn.textContent = 'Получено сегодня'; }
+      toast(e.message, 'err');
+      if (e.message.includes('сегодня')) setClaimed(true);
     }
   };
 
@@ -117,14 +141,23 @@
     const text = $('#post-text').value.trim();
     if (!text) return;
     try {
-      await api('/api/posts', { method: 'POST', body: JSON.stringify({ text }) });
+      await rpc('main', 'ts_post_add', { p_token: token(), p_text: text });
       $('#post-text').value = '';
-      toast('Опубликовано');
-      loadPosts();
-    } catch (err) { toast(err.message); }
+      toast('Опубликовано', 'ok'); loadPosts();
+    } catch (err) { toast(err.message, 'err'); }
   });
 
-  $('#logout').onclick = async () => { await logout(); location.replace('welcome.html'); };
+  $('#news-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const title = $('#news-title').value.trim();
+    if (!title) return;
+    try {
+      await rpc('main', 'ts_news_add', { p_token: token(), p_title: title, p_body: $('#news-body').value.trim() || null });
+      $('#news-title').value = ''; $('#news-body').value = '';
+      toast('Новость опубликована', 'ok'); loadNews();
+    } catch (err) { toast(err.message, 'err'); }
+  });
+
   $('#update-btn').onclick = () => location.reload();
 </script>
 </body>

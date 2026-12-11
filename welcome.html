@@ -3,56 +3,63 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
 <title>TScompany — вход</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body class="page-welcome">
   <main class="welcome-box">
     <h1 class="brand-title">TScompany</h1>
-    <p class="welcome-text" id="intro">Добро пожаловать в TScompany. Войдите в аккаунт.</p>
-    <form id="auth-form" class="auth-form">
-      <input id="f-username" placeholder="Логин" autocomplete="username" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+">
-      <input id="f-display" placeholder="Имя (необязательно)" maxlength="40" hidden>
-      <input id="f-password" type="password" placeholder="Пароль" autocomplete="current-password" required minlength="6" maxlength="100">
-      <button class="primary" id="submit-btn" type="submit">Войти</button>
-    </form>
-    <button class="link-btn" id="switch-btn" type="button">Нет аккаунта? Зарегистрироваться</button>
+    <p class="welcome-text">Новости, бесплатные ходы, подарки и лидерборд — в одном Quik-аккаунте.</p>
+    <div class="welcome-card">
+      <div class="tabs" role="tablist">
+        <button type="button" id="tab-login" class="on">Вход</button>
+        <button type="button" id="tab-register">Регистрация</button>
+      </div>
+      <form id="auth-form" class="auth-form">
+        <input id="f-username" placeholder="Логин" autocomplete="username" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" title="Латиница, цифры и _ (3–20 символов)">
+        <input id="f-display" placeholder="Имя (необязательно)" maxlength="40" hidden>
+        <input id="f-password" type="password" placeholder="Пароль" autocomplete="current-password" required minlength="6" maxlength="100">
+        <button class="btn primary block" id="submit-btn" type="submit">Войти</button>
+      </form>
+      <button class="link-btn" id="guest-btn" type="button">Посмотреть подарки без входа</button>
+    </div>
   </main>
   <div id="toast"></div>
-<script src="common.js?v=2"></script>
+<script src="common.js?v=3"></script>
 <script>
   let mode = 'login';
-
   function setMode(m) {
     mode = m;
     const reg = m === 'register';
+    $('#tab-login').classList.toggle('on', !reg);
+    $('#tab-register').classList.toggle('on', reg);
     $('#f-display').hidden = !reg;
     $('#f-password').setAttribute('autocomplete', reg ? 'new-password' : 'current-password');
-    $('#submit-btn').textContent = reg ? 'Зарегистрироваться' : 'Войти';
-    $('#switch-btn').textContent = reg ? 'Уже есть аккаунт? Войти' : 'Нет аккаунта? Зарегистрироваться';
+    $('#submit-btn').textContent = reg ? 'Создать аккаунт' : 'Войти';
   }
-  $('#switch-btn').onclick = () => setMode(mode === 'login' ? 'register' : 'login');
+  $('#tab-login').onclick = () => setMode('login');
+  $('#tab-register').onclick = () => setMode('register');
+  $('#guest-btn').onclick = () => location.href = 'gifts.html';
 
   $('#auth-form').addEventListener('submit', async e => {
     e.preventDefault();
     const username = $('#f-username').value.trim();
     const password = $('#f-password').value;
-    $('#submit-btn').disabled = true;
+    const btn = $('#submit-btn'); btn.disabled = true;
     try {
       if (mode === 'register') await register(username, password, $('#f-display').value.trim());
       else await login(username, password);
       location.replace('home.html');
     } catch (err) {
-      toast(err.message);
-    } finally {
-      $('#submit-btn').disabled = false;
+      toast(err.message, 'err');
+      btn.disabled = false;
     }
   });
 
   // Если уже вошли, сразу на главную
   (async function () {
-    const tok = localStorage.getItem('ts_token');
-    if (tok && await fetchMe(tok).catch(() => null)) location.replace('home.html');
+    if (token() && await fetchMe().catch(() => null)) location.replace('home.html');
   })();
 </script>
 </body>
