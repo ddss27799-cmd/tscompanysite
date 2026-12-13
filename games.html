@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050506">
+<title>TScompany — игры</title>
+<link rel="stylesheet" href="style.css?v=4">
+</head>
+<body class="page-app">
+<div id="topbar"></div>
+<main class="wrap">
+  <section class="hero"><h1>Игры</h1><p>Публикуйте свои игры. Каждые 10 минут игры другими людьми приносят автору plus point.</p></section>
+
+  <div class="card creator" style="margin-bottom:22px">
+    <div class="card-head">
+      <div><h2>Опубликовать игру</h2><span class="muted">Ссылка https:// или HTML-файл</span></div>
+      <button class="btn primary small" id="pub-toggle" type="button">+ Новая игра</button>
+    </div>
+    <form id="game-form" class="form-grid" hidden>
+      <label class="field">Название<input id="g-title" maxlength="80" required></label>
+      <label class="field">Обложка (ссылка https://, необязательно)<input id="g-cover" maxlength="500"></label>
+      <label class="field full">Описание<textarea id="g-desc" maxlength="500"></textarea></label>
+      <label class="field">Ссылка на игру (https://)<input id="g-url" maxlength="500" placeholder="https://..."></label>
+      <label class="field">Или HTML-файл игры<input id="g-file" type="file" accept=".html,text/html"></label>
+      <label class="field">Цена в plus points (0 — бесплатно)<input id="g-price" type="number" min="0" max="100000" value="0"></label>
+      <label class="field">Реклама: заголовок<input id="g-ad-title" maxlength="80"></label>
+      <label class="field">Реклама: текст<input id="g-ad-text" maxlength="200"></label>
+      <label class="field full">Реклама: ссылка (https://)<input id="g-ad-url" maxlength="500"></label>
+      <div class="full"><button class="btn primary" type="submit" id="g-submit">Опубликовать</button></div>
+    </form>
+  </div>
+
+  <!-- Плеер: открывается поверх списка -->
+  <section id="player-box" class="player" hidden>
+    <div class="player-head"><b id="p-title"></b><button class="btn ghost small" id="p-close" type="button">Закрыть</button></div>
+    <div id="p-slot"></div>
+    <div id="p-ad" class="ad" style="margin:12px 16px 16px" hidden></div>
+  </section>
+
+  <div class="section-bar"><h2>Все игры</h2><span class="muted" id="count"></span></div>
+  <div class="gift-grid" id="games"></div>
+</main>
+
+<div id="toast"></div>
+<script src="common.js?v=4"></script>
+<script>
+  let ME = null, PLAY = null, HB = null;
+
+  (async function () {
+    ME = await boot('games');
+    loadGames();
+  })();
+
+  function adBlock(g) {
+    if (!g.ad_title && !g.ad_text && !g.ad_url) return null;
+    const box = el('div', 'ad');
+    box.append(el('b', '', g.ad_title || 'Реклама'));
+    if (g.ad_text) box.append(el('div', 'muted', g.ad_text));
+    if (g.ad_url) { const a = el('a', '', 'Перейти'); a.href = g.ad_url; a.target = '_blank'; a.rel = 'noopener noreferrer nofollow'; box.append(a); }
+    return box;
+  }
+
+  function gameCard(g, i) {
+    const card = el('article', 'gift rare');
+    card.style.animationDelay = Math.min(i, 8) * 50 + 'ms';
+    const art = el('div', 'game-cover');
+    if (g.cover && /^https:\/\//i.test(g.cover)) art.style.backgroundImage = `url("${g.cover.replace(/"/g, '%22')}")`;
+    else art.append(el('div', 'gift-art-empty', (g.title || '?').charAt(0).toUpperCase()));
+    const body = el('div', 'gift-body');
+    body.append(el('h3', '', g.title));
+    if (g.description) body.append(el('p', '', g.description));
+    body.append(el('div', 'gift-meta', 'Автор: ' + g.owner_name + (g.price ? '' : ' · бесплатно')));
+    const ad = adBlock(g); if (ad) body.append(ad);
+
+    const actions = el('div', 'gift-actions');
+    const btn = el('button', 'btn primary');
+    if (g.access) { btn.textContent = g.mine ? 'Открыть (ваша игра)' : 'Играть'; btn.onclick = () => play(g); }
+    else { btn.textContent = 'Купить за ' + g.price + ' plus'; btn.onclick = () => buy(g, btn); }
+    actions.append(btn);
+    if (g.mine || ME.is_admin) {
+      const del = el('button', 'btn danger small', 'Удалить');
+      del.onclick = async () => {
+        if (!confirm('Удалить игру «' + g.title + '»?')) return;
+        try { await api('ts_game_delete', { p_id: g.id }); toast('Игра удалена', 'ok'); loadGames(); }
+        catch (e) { toast(e.message, 'err'); }
+      };
+      actions.append(del);
+    }
+    body.append(actions);
+    card.append(art, body);
+    return card;
+  }
+
+  async function loadGames() {
+    const box = $('#games');
+    try {
+      const list = await api('ts_games_list');
+      box.replaceChildren();
+      $('#count').textContent = list.length ? 'Всего: ' + list.length : '';
+      if (!list.length) { box.append(el('div', 'empty', 'Игр пока нет. Опубликуйте первую!')); box.lastChild.style.gridColumn = '1/-1'; return; }
+      list.forEach((g, i) => box.append(gameCard(g, i)));
+    } catch (e) { box.replaceChildren(el('div', 'empty', e.message)); }
+  }
+
+  async function buy(g, btn) {
+    if (!confirm('Купить доступ к «' + g.title + '» за ' + g.price + ' plus points?')) return;
+    btn.disabled = true;
+    try { await api('ts_game_buy', { p_id: g.id }); toast('Доступ открыт', 'ok'); ME.balance -= g.price; loadGames(); }
+    catch (e) { toast(e.message, 'err'); btn.disabled = false; }
+  }
+
+  // Игра открывается в песочнице: у неё нет доступа к сессии и данным сайта
+  async function play(g) {
+    try {
+      const d = await api('ts_game_get', { p_id: g.id });
+      stopPlay();
+      $('#p-title').textContent = d.title;
+      // iframe создаём только при запуске: у песочницы нет доступа к сессии сайта
+      const frame = document.createElement('iframe');
+      frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-pointer-lock allow-popups');
+      frame.title = d.title;
+      if (d.url) frame.src = d.url; else frame.srcdoc = d.html;
+      $('#p-slot').replaceChildren(frame);
+      const ad = $('#p-ad'); ad.replaceChildren(); const a = adBlock(d);
+      if (a) { ad.append(...a.childNodes); ad.hidden = false; } else ad.hidden = true;
+      $('#player-box').hidden = false;
+      $('#player-box').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      PLAY = g.id;
+      // Раз в минуту сервер засчитывает время. Сервер сам ограничивает то, что засчитывается.
+      HB = setInterval(() => api('ts_game_heartbeat', { p_id: PLAY }).catch(() => {}), 60000);
+    } catch (e) { toast(e.message, 'err'); }
+  }
+  function stopPlay() { clearInterval(HB); HB = null; PLAY = null; }
+  $('#p-close').onclick = () => { stopPlay(); $('#p-slot').replaceChildren(); $('#player-box').hidden = true; };
+
+  /* ---------- публикация ---------- */
+  $('#pub-toggle').onclick = () => {
+    const f = $('#game-form'); f.hidden = !f.hidden;
+    $('#pub-toggle').textContent = f.hidden ? '+ Новая игра' : 'Свернуть';
+  };
+  $('#game-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = $('#g-submit'); btn.disabled = true;
+    try {
+      let html = null; const file = $('#g-file').files[0];
+      if (file) {
+        if (file.size > 480000) throw new Error('HTML-файл больше 480 КБ. Используйте ссылку на игру');
+        html = await file.text();
+      }
+      await api('ts_game_add', {
+        p_title: $('#g-title').value.trim(), p_description: $('#g-desc').value.trim(),
+        p_cover: $('#g-cover').value.trim() || null, p_url: $('#g-url').value.trim() || null,
+        p_html: html, p_price: parseInt($('#g-price').value || '0', 10),
+        p_ad_title: $('#g-ad-title').value.trim() || null, p_ad_text: $('#g-ad-text').value.trim() || null,
+        p_ad_url: $('#g-ad-url').value.trim() || null,
+      });
+      e.target.reset(); $('#g-price').value = 0;
+      toast('Игра опубликована', 'ok'); loadGames();
+    } catch (err) { toast(err.message, 'err'); }
+    btn.disabled = false;
+  });
+</script>
+</body>
+</html>

@@ -212,3 +212,33 @@ label.field { display:flex; flex-direction:column; gap:6px; font-size:13px; colo
 .creator .card-head { margin-bottom:0; }
 .creator.open .card-head { margin-bottom:14px; }
 #gift-form[hidden] { display:none; }
+
+/* ---------- v3: иконки меню, plus points, группы, игры ---------- */
+.nav-link { display:inline-flex; align-items:center; gap:7px; }
+.nav-icon { width:18px; height:18px; object-fit:contain; flex:none; }
+.bal-chip { font-weight:700; font-size:13px; padding:7px 12px; border-radius:999px; background:linear-gradient(120deg,rgba(255,194,77,.25),rgba(180,107,255,.2)); border:1px solid rgba(255,255,255,.2); white-space:nowrap; }
+.grow { flex:1; min-width:0; }
+.two-col { display:grid; grid-template-columns:minmax(260px,360px) 1fr; gap:16px; align-items:start; }
+.list-col { display:flex; flex-direction:column; gap:4px; }
+.row { display:flex; align-items:center; gap:10px; padding:10px; border-radius:14px; cursor:pointer; border:1px solid transparent; flex-wrap:wrap; }
+.row:hover, .row.on { background:var(--glass2); border-color:var(--line); }
+.chip { display:inline-block; font-size:12px; padding:4px 10px; border-radius:999px; background:var(--glass2); border:1px solid var(--line); margin:3px 4px 3px 0; }
+.chat { display:flex; flex-direction:column; height:520px; }
+.msgs { flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding:8px 4px; }
+.msg { max-width:75%; padding:9px 13px; border-radius:16px; background:var(--glass2); font-size:15px; align-self:flex-start; white-space:pre-wrap; word-break:break-word; }
+.msg.me { align-self:flex-end; background:#fff; color:#0b0b10; }
+.player { margin-bottom:22px; background:#000; border-radius:var(--radius); overflow:hidden; border:1px solid var(--line2); }
+.player-head { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 16px; }
+.player iframe { width:100%; height:min(70vh,560px); border:0; display:block; background:#000; }
+.ad { padding:10px 14px; border:1px dashed var(--line2); border-radius:14px; font-size:14px; display:flex; flex-direction:column; gap:4px; }
+.ad a { color:#fff; font-weight:600; }
+.game-cover { height:150px; background:radial-gradient(circle at 50% 120%,rgba(180,107,255,.45),transparent 70%),var(--glass2) center/cover no-repeat; display:grid; place-items:center; }
+.gift-art-empty { font:800 56px var(--font); color:rgba(255,255,255,.35); }
+#gift-form[hidden], #game-form[hidden] { display:none; }
+#chat[hidden], #chat-hint[hidden] { display:none !important; }
+@media (max-width:760px) { .two-col { grid-template-columns:1fr; } .chat { height:440px; } }
+.nav-link.active .nav-icon { filter:invert(1); }
+.row.invite { flex-direction:column; align-items:stretch; cursor:default; }
+.row.invite .btn { width:100%; }
+.row.invite > div { display:flex; gap:8px; }
+.row.invite > div .btn { flex:1; }

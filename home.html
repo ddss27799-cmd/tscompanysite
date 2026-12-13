@@ -5,83 +5,54 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#050506">
 <title>TScompany — главная</title>
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body class="page-app">
 <div id="topbar"></div>
 <main class="wrap">
-  <section class="hero">
-    <h1 id="hello">Добро пожаловать</h1>
-    <p>Новости, бесплатные ходы, подарки с призами и лидерборд — всё здесь.</p>
-  </section>
-
+  <section class="hero"><h1 id="hello">Добро пожаловать</h1><p>Группы, игры, призы и plus points — всё в одном аккаунте.</p></section>
   <div class="grid">
-    <div class="card wide promo">
-      <div>
-        <h2>Подарки и лидерборд</h2>
-        <p class="sub" style="margin:0">Забирайте призы, копите очки и поднимайтесь в рейтинге.</p>
-      </div>
-      <a class="btn primary" href="gifts.html" style="text-decoration:none">Открыть подарки</a>
+    <div class="card">
+      <h2>Plus points</h2>
+      <p class="sub">Очки за игру: каждые 10 минут в чужой игре автору начисляется очко. Админ тоже может выдать очки.</p>
+      <div class="stat"><b id="balance">0</b><span class="muted">plus points</span></div>
+      <a class="btn primary block" href="games.html" style="text-decoration:none;text-align:center">Перейти к играм</a>
     </div>
-
     <div class="card">
       <h2>Бесплатные ходы</h2>
-      <p class="sub">Забирайте ходы для приложений раз в сутки.</p>
+      <p class="sub">Забирайте ходы раз в сутки.</p>
       <div class="stat"><b id="moves-total">0</b><span class="muted">ходов получено всего</span></div>
       <button class="btn primary block" id="claim">Получить ходы</button>
     </div>
-
-    <div class="card">
-      <h2>Приложение Quik</h2>
-      <p class="sub">Откройте приложение с вашим аккаунтом.</p>
-      <a class="link-card" id="app-link" target="_blank" rel="noopener">
-        <div class="app-icon">TS</div>
-        <div><b>TScompany App</b><div class="muted">Открыть приложение</div></div>
-      </a>
+    <div class="card wide">
+      <div class="card-head"><h2>Публикации создателя</h2></div>
+      <form id="composer" class="auth-form" hidden style="margin-bottom:16px">
+        <textarea id="post-text" maxlength="2000" placeholder="Напишите пост для всех..."></textarea>
+        <button class="btn primary small" type="submit" style="align-self:flex-start">Опубликовать</button>
+      </form>
+      <div id="posts"></div>
     </div>
-
     <div class="card wide">
       <div class="card-head"><h2>Новости</h2></div>
       <form id="news-form" class="auth-form" hidden style="margin-bottom:16px">
         <input id="news-title" placeholder="Заголовок новости" maxlength="120">
         <textarea id="news-body" maxlength="2000" placeholder="Текст (необязательно)"></textarea>
-        <button class="btn primary" type="submit" style="align-self:flex-start">Опубликовать новость</button>
+        <button class="btn primary small" type="submit" style="align-self:flex-start">Опубликовать новость</button>
       </form>
-      <div id="news"><div class="skeleton"></div><div class="skeleton" style="width:70%"></div></div>
-    </div>
-
-    <div class="card wide">
-      <div class="card-head"><h2>Публикации</h2></div>
-      <form id="composer" class="auth-form" hidden style="margin-bottom:16px">
-        <textarea id="post-text" maxlength="2000" placeholder="Напишите пост..."></textarea>
-        <button class="btn primary" type="submit" style="align-self:flex-start">Опубликовать</button>
-      </form>
-      <div id="posts"><div class="skeleton"></div><div class="skeleton" style="width:60%"></div></div>
+      <div id="news"></div>
     </div>
   </div>
 </main>
-
-<div id="update-bar" hidden>
-  <span id="update-text"></span>
-  <button id="update-btn">Обновить</button>
-</div>
+<div id="update-bar" hidden><span id="update-text"></span><button id="update-btn">Обновить</button></div>
 <div id="toast"></div>
-
-<script src="common.js?v=3"></script>
+<script src="common.js?v=4"></script>
 <script>
-  let ME = null;
-  $('#app-link').href = APP_LINK;
-
   (async function () {
-    ME = token() ? await fetchMe().catch(() => null) : null;
-    if (!ME) { location.replace('welcome.html'); return; }
-    renderTopbar('home', ME);
-    $('#hello').textContent = 'Привет, ' + nameOf(ME) + '!';
-    // Форма только для интерфейса; право публикации проверяет база
-    $('#composer').hidden = !isAdmin(ME);
-    $('#news-form').hidden = !isAdmin(ME);
+    const me = await boot('home');
+    $('#hello').textContent = 'Привет, ' + nameOf(me) + '!';
+    $('#balance').textContent = me.balance || 0;
+    $('#composer').hidden = $('#news-form').hidden = !me.is_admin;   // право проверяет база
     loadNews(); loadPosts(); loadMoves(); checkUpdates();
-    setInterval(checkUpdates, 5 * 60 * 1000);
   })();
 
   function fail(box, e) { box.replaceChildren(el('p', 'muted', e.message)); }
@@ -89,7 +60,7 @@
   async function loadNews() {
     const box = $('#news');
     try {
-      const items = await rpc('main', 'ts_news_list');
+      const items = await rpc('ts_news_list');
       box.replaceChildren();
       if (!items.length) box.append(el('p', 'muted', 'Новостей пока нет'));
       items.forEach(n => {
@@ -103,7 +74,7 @@
   async function loadPosts() {
     const box = $('#posts');
     try {
-      const items = await rpc('main', 'ts_posts_list');
+      const items = await rpc('ts_posts_list');
       box.replaceChildren();
       if (!items.length) box.append(el('p', 'muted', 'Публикаций пока нет'));
       items.forEach(p => {
@@ -114,50 +85,34 @@
     } catch (e) { fail(box, e); }
   }
 
-  function setClaimed(done) {
-    const b = $('#claim');
-    b.disabled = done; b.textContent = done ? 'Получено сегодня' : 'Получить ходы';
-  }
   async function loadMoves() {
     try {
-      const s = await rpc('main', 'ts_moves_status', { p_token: token() });
+      const s = await api('ts_moves_status');
       $('#moves-total').textContent = s.total;
-      setClaimed(s.claimed_today);
+      $('#claim').disabled = s.claimed_today;
+      $('#claim').textContent = s.claimed_today ? 'Получено сегодня' : 'Получить ходы';
     } catch (e) { /* не критично */ }
   }
   $('#claim').onclick = async () => {
-    try {
-      const d = await rpc('main', 'ts_claim_moves', { p_token: token() });
-      toast('Получено ходов: ' + d.amount, 'ok');
-      loadMoves();
-    } catch (e) {
-      toast(e.message, 'err');
-      if (e.message.includes('сегодня')) setClaimed(true);
-    }
+    try { const d = await api('ts_claim_moves'); toast('Получено ходов: ' + d.amount, 'ok'); loadMoves(); }
+    catch (e) { toast(e.message, 'err'); if (e.message.includes('сегодня')) loadMoves(); }
   };
 
   $('#composer').addEventListener('submit', async e => {
     e.preventDefault();
-    const text = $('#post-text').value.trim();
-    if (!text) return;
-    try {
-      await rpc('main', 'ts_post_add', { p_token: token(), p_text: text });
-      $('#post-text').value = '';
-      toast('Опубликовано', 'ok'); loadPosts();
-    } catch (err) { toast(err.message, 'err'); }
+    const text = $('#post-text').value.trim(); if (!text) return;
+    try { await api('ts_post_add', { p_text: text }); $('#post-text').value = ''; toast('Опубликовано', 'ok'); loadPosts(); }
+    catch (err) { toast(err.message, 'err'); }
   });
-
   $('#news-form').addEventListener('submit', async e => {
     e.preventDefault();
-    const title = $('#news-title').value.trim();
-    if (!title) return;
+    const title = $('#news-title').value.trim(); if (!title) return;
     try {
-      await rpc('main', 'ts_news_add', { p_token: token(), p_title: title, p_body: $('#news-body').value.trim() || null });
+      await api('ts_news_add', { p_title: title, p_body: $('#news-body').value.trim() || null });
       $('#news-title').value = ''; $('#news-body').value = '';
       toast('Новость опубликована', 'ok'); loadNews();
     } catch (err) { toast(err.message, 'err'); }
   });
-
   $('#update-btn').onclick = () => location.reload();
 </script>
 </body>

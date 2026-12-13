@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050506">
+<title>TScompany — группы</title>
+<link rel="stylesheet" href="style.css?v=4">
+</head>
+<body class="page-app">
+<div id="topbar"></div>
+<main class="wrap">
+  <section class="hero"><h1>Группы</h1><p>Создайте группу и пригласите людей. Те, кто согласился, появятся в контактах: им можно писать.</p></section>
+
+  <div class="two-col">
+    <div>
+      <div class="card" style="margin-bottom:16px">
+        <h2>Новая группа</h2>
+        <form id="new-group" class="auth-form" style="margin-top:12px">
+          <input id="gname" placeholder="Название группы" maxlength="60" required>
+          <button class="btn primary small" type="submit">Создать</button>
+        </form>
+      </div>
+      <div class="card" id="inv-card" style="margin-bottom:16px" hidden>
+        <h2>Приглашения</h2>
+        <div id="invites" style="margin-top:10px"></div>
+      </div>
+      <div class="card">
+        <h2>Мои группы</h2>
+        <div id="groups" style="margin-top:10px"><p class="muted">Загрузка...</p></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Контакты</h2>
+      <div id="contacts" class="list-col" style="margin:10px 0 16px"></div>
+      <div id="chat" hidden class="chat">
+        <div class="card-head" style="margin:0 0 8px"><b id="chat-name"></b></div>
+        <div class="msgs" id="msgs"></div>
+        <form id="send" class="auth-form" style="flex-direction:row;margin-top:10px">
+          <input id="msg-text" placeholder="Сообщение" maxlength="2000" required>
+          <button class="btn primary small" type="submit">Отправить</button>
+        </form>
+      </div>
+      <p class="muted" id="chat-hint">Выберите контакт, чтобы написать.</p>
+    </div>
+  </div>
+</main>
+
+<div id="toast"></div>
+<script src="common.js?v=4"></script>
+<script>
+  let ME = null, PEER = null, POLL = null;
+
+  (async function () {
+    ME = await boot('groups');
+    loadAll();
+  })();
+
+  function loadAll() { loadInvites(); loadGroups(); loadContacts(); }
+
+  async function loadInvites() {
+    const box = $('#invites');
+    try {
+      const list = await api('ts_invites_list');
+      $('#inv-card').hidden = !list.length;
+      box.replaceChildren();
+      list.forEach(i => {
+        const row = el('div', 'row invite');
+        const t = el('div', 'grow', 'Приглашение в «' + i.group_name + '» от ' + i.from);
+        const btns = el('div');
+        const yes = el('button', 'btn primary small', 'Принять');
+        const no = el('button', 'btn ghost small', 'Отказать');
+        yes.onclick = () => respond(i.id, true);
+        no.onclick = () => respond(i.id, false);
+        btns.append(yes, no); row.append(t, btns); box.append(row);
+      });
+    } catch (e) { toast(e.message, 'err'); }
+  }
+  async function respond(id, accept) {
+    try { await api('ts_invite_respond', { p_invite_id: id, p_accept: accept }); toast(accept ? 'Вы в группе' : 'Отказано', 'ok'); loadAll(); }
+    catch (e) { toast(e.message, 'err'); }
+  }
+
+  async function loadGroups() {
+    const box = $('#groups');
+    try {
+      const list = await api('ts_groups_list');
+      box.replaceChildren();
+      if (!list.length) { box.append(el('p', 'muted', 'Групп пока нет')); return; }
+      list.forEach(g => {
+        const card = el('div', 'item');
+        const head = el('div', 'card-head');
+        head.append(el('b', '', g.name), el('span', 'muted', g.owner ? 'создатель' : 'участник'));
+        card.append(head);
+        const chips = el('div');
+        g.members.forEach(m => chips.append(el('span', 'chip', nameOf(m) + (m.user_id === ME.user_id ? ' (вы)' : ''))));
+        card.append(chips);
+        if (g.owner) {
+          const f = el('form', 'auth-form'); f.style.flexDirection = 'row'; f.style.marginTop = '10px';
+          const inp = el('input'); inp.placeholder = 'Логин для приглашения'; inp.maxLength = 20; inp.required = true;
+          const b = el('button', 'btn primary small', 'Пригласить'); b.type = 'submit';
+          f.append(inp, b);
+          f.onsubmit = async ev => {
+            ev.preventDefault();
+            try { await api('ts_group_invite', { p_group_id: g.id, p_username: inp.value.trim() }); toast('Приглашение отправлено', 'ok'); inp.value = ''; }
+            catch (e) { toast(e.message, 'err'); }
+          };
+          card.append(f);
+        }
+        box.append(card);
+      });
+    } catch (e) { box.replaceChildren(el('p', 'muted', e.message)); }
+  }
+
+  async function loadContacts() {
+    const box = $('#contacts');
+    try {
+      const list = await api('ts_contacts');
+      box.replaceChildren();
+      if (!list.length) { box.append(el('p', 'muted', 'Контактов пока нет. Пригласите людей в группу.')); return; }
+      list.forEach(c => {
+        const row = el('div', 'row' + (PEER === c.user_id ? ' on' : ''));
+        row.append(avatarEl(c, 36), el('span', 'grow', nameOf(c)));
+        row.onclick = () => openChat(c);
+        box.append(row);
+      });
+    } catch (e) { box.replaceChildren(el('p', 'muted', e.message)); }
+  }
+
+  function openChat(c) {
+    PEER = c.user_id;
+    $('#chat').hidden = false; $('#chat-hint').hidden = true;
+    $('#chat-name').textContent = nameOf(c);
+    loadContacts(); loadMessages(true);
+    clearInterval(POLL); POLL = setInterval(() => loadMessages(false), 8000);
+  }
+
+  async function loadMessages(scroll) {
+    if (!PEER) return;
+    const box = $('#msgs');
+    try {
+      const list = await api('ts_dm_list', { p_peer: PEER });
+      const near = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+      box.replaceChildren();
+      if (!list.length) box.append(el('p', 'muted', 'Сообщений пока нет'));
+      list.forEach(m => {
+        const bubble = el('div', 'msg' + (m.from_id === ME.user_id ? ' me' : ''), m.text);
+        box.append(bubble);
+      });
+      if (scroll || near) box.scrollTop = box.scrollHeight;
+    } catch (e) { toast(e.message, 'err'); }
+  }
+
+  $('#send').addEventListener('submit', async e => {
+    e.preventDefault();
+    const inp = $('#msg-text'); const text = inp.value.trim();
+    if (!text || !PEER) return;
+    try { await api('ts_dm_send', { p_peer: PEER, p_text: text }); inp.value = ''; loadMessages(true); }
+    catch (err) { toast(err.message, 'err'); }
+  });
+</script>
+</body>
+</html>
