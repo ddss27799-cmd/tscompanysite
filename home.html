@@ -53,6 +53,7 @@
     $('#balance').textContent = me.balance || 0;
     $('#composer').hidden = $('#news-form').hidden = !me.is_admin;   // право проверяет база
     loadNews(); loadPosts(); loadMoves(); checkUpdates();
+    api('ts_signals_flush').catch(() => {});   // доставляет очередь боту (без cron)
   })();
 
   function fail(box, e) { box.replaceChildren(el('p', 'muted', e.message)); }

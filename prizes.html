@@ -31,6 +31,22 @@
     </form>
   </div>
 
+  <div class="card creator" id="issue-panel" hidden style="margin-bottom:22px">
+    <div class="card-head"><div><h2>Выдача</h2><span class="muted">Plus points — через 1 час, роллы и призы — сразу. Бот напишет игроку в «TScompany».</span></div></div>
+    <form id="issue-form" class="form-grid">
+      <label class="field">Логин получателя<input id="i-user" maxlength="20" required></label>
+      <label class="field">Что выдать
+        <select id="i-kind"><option value="plus">Plus points</option><option value="rolls">Роллы</option><option value="prize">Приз из карточки</option></select>
+      </label>
+      <label class="field">Количество<input id="i-amount" type="number" min="1" value="1"></label>
+      <label class="field">Карточка приза (для типа «Приз»)<select id="i-gift"></select></label>
+      <label class="field full">Заметка (необязательно)<input id="i-note" maxlength="200"></label>
+      <div class="full"><button class="btn primary" type="submit">Выдать</button></div>
+    </form>
+    <h3 style="margin:22px 0 10px">Журнал сигналов</h3>
+    <div id="signals" class="list-col"></div>
+  </div>
+
   <div class="section-bar"><h2>Доступные призы</h2><span class="muted" id="gift-count"></span></div>
   <div class="gift-grid" id="gifts"></div>
 
@@ -48,7 +64,8 @@
   (async function () {
     ME = await boot('prizes');
     $('#creator').hidden = !ME.is_admin;
-    loadGifts(); loadTop();
+    $('#issue-panel').hidden = !ME.is_admin;
+    loadGifts(); loadTop(); if (ME.is_admin) loadSignals();
   })();
 
   function giftCard(g, i) {
@@ -90,6 +107,7 @@
       $('#gift-count').textContent = list.length ? 'Всего: ' + list.length : '';
       if (!list.length) { const e = el('div', 'empty', 'Призов пока нет.'); e.style.gridColumn = '1/-1'; box.append(e); return; }
       list.forEach((g, i) => box.append(giftCard(g, i)));
+      fillGiftSelect(list);
     } catch (e) { box.replaceChildren(el('div', 'empty', e.message)); }
   }
 
@@ -133,6 +151,54 @@
         box.append(row);
       });
     } catch (e) { box.replaceChildren(el('div', 'empty', e.message)); }
+  }
+
+  function fillGiftSelect(list) {
+    const sel = $('#i-gift'); if (!sel) return;
+    const keep = sel.value; sel.replaceChildren();
+    list.forEach(g => { const o = el('option', '', g.title + ' · ' + g.prize); o.value = g.id; sel.append(o); });
+    if (keep) sel.value = keep;
+  }
+
+  $('#issue-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const kind = $('#i-kind').value;
+    try {
+      const d = await api('ts_creator_issue', {
+        p_username: $('#i-user').value.trim().replace(/^@/, ''), p_kind: kind,
+        p_amount: parseInt($('#i-amount').value || '1', 10),
+        p_gift_id: kind === 'prize' ? parseInt($('#i-gift').value, 10) : null,
+        p_note: $('#i-note').value.trim() || null,
+      });
+      toast('Выдано: ' + d.to, 'ok');
+      $('#i-user').value = ''; $('#i-note').value = '';
+      loadSignals();
+    } catch (err) { toast(err.message, 'err'); }
+  });
+
+  const STATUS = { pending: 'ожидает', sent: 'отправлено', cancelled: 'отменено', failed: 'ошибка' };
+  async function loadSignals() {
+    const box = $('#signals');
+    try {
+      const list = await api('ts_signals_list', { p_limit: 30 });
+      box.replaceChildren();
+      if (!list.length) { box.append(el('p', 'muted', 'Сигналов пока нет')); return; }
+      list.forEach(s => {
+        const row = el('div', 'row');
+        const t = el('div', 'grow', '@' + s.target_username + ' · ' + s.text);
+        t.append(el('div', 'muted', fmtDate(s.created_at) + ' · ' + STATUS[s.status]));
+        row.append(t);
+        if (s.status === 'pending') {
+          const b = el('button', 'btn ghost small', 'Отменить');
+          b.onclick = async () => {
+            try { await api('ts_signal_cancel', { p_id: s.id }); toast('Отменено', 'ok'); loadSignals(); }
+            catch (e) { toast(e.message, 'err'); }
+          };
+          row.append(b);
+        }
+        box.append(row);
+      });
+    } catch (e) { box.replaceChildren(el('p', 'muted', e.message)); }
   }
 </script>
 </body>
