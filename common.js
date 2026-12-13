@@ -1,7 +1,7 @@
 // Общие функции для всех страниц. Подключается: <script src="common.js?v=4">
 const APP_VERSION = '3.0.0';   // поднимайте вместе с version.json
 // Публичный ключ (publishable) можно хранить в коде сайта. Один проект на всё.
-const SB = { url: 'https://tdzumkljkyihugzidiui.supabase.co', key: 'sb_publishable_mRU8lKiQKtC_kGrSO-ILqw_u70pKHo4' };
+const SB = { url: 'https://tknqsggjidearkzjgiuo.supabase.co', key: 'sb_publishable_3TfTh6bvDeSxTRjrTymmeQ_1UR9-rdb' };
 const NET_TIMEOUT = 10000;
 const APP_LINK = 'https://ddss27799-cmd.github.io/tscompany/';
 
