@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050506">
+<title>TScompany — Новогодний эфир</title>
+<link rel="stylesheet" href="style.css?v=4">
+<style>
+  .live-grid { display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:16px; align-items:start; }
+  .live-grid.single { grid-template-columns:minmax(0,1fr); }
+  @media (max-width:860px) { .live-grid { grid-template-columns:minmax(0,1fr); } }
+
+  .screen { position:relative; aspect-ratio:16/9; background:#000; border-radius:var(--radius); overflow:hidden; border:1px solid var(--line2); }
+  .screen iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+  .screen .idle { position:absolute; inset:0; display:grid; place-items:center; text-align:center; padding:24px; color:var(--mute);
+    background:radial-gradient(ellipse at center, rgba(123,97,255,.20), transparent 70%); }
+  .screen .idle b { display:block; color:var(--ink); font-size:20px; margin-bottom:6px; }
+  .screen .enter { position:absolute; inset:0; display:grid; place-items:center; text-align:center; padding:20px;
+    background:linear-gradient(135deg, rgba(123,97,255,.35), rgba(255,95,162,.2)), #0b0b10; }
+  .screen [hidden] { display:none !important; }
+
+  .now { display:flex; align-items:center; gap:14px; margin-top:14px; padding:16px 18px; border-radius:var(--radius);
+    background:var(--glass); border:1px solid var(--line); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); }
+  .now-ico { width:42px; height:42px; border-radius:14px; display:grid; place-items:center; flex:none;
+    background:linear-gradient(135deg,#7b61ff,#ff5fa2); font-size:20px; }
+  .now-txt { flex:1; min-width:0; }
+  .now-txt b { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:16px; }
+  .now-txt span { font-size:13px; color:var(--mute); }
+
+  .poll-item { border-top:1px solid var(--line); padding:16px 0; }
+  .poll-item:first-child { border-top:none; padding-top:0; }
+  .poll-q { font-weight:700; font-size:16px; }
+  .poll-meta { font-size:13px; color:var(--mute); margin-top:2px; }
+  .opt { position:relative; overflow:hidden; display:block; width:100%; margin-top:8px; padding:11px 14px; border-radius:14px;
+    border:1px solid var(--line); background:rgba(0,0,0,.35); color:var(--ink); font:500 15px var(--font); text-align:left; cursor:pointer; transition:border-color .2s; }
+  .opt:hover:not(:disabled) { border-color:var(--line2); }
+  .opt:disabled { cursor:default; }
+  .opt.mine { border-color:#fff; }
+  .opt .fill { position:absolute; left:0; top:0; bottom:0; width:0; background:rgba(255,255,255,.14); transition:width .5s ease; }
+  .opt .lbl { position:relative; display:flex; justify-content:space-between; gap:10px; }
+  .opt .lbl b { font-weight:700; }
+  .row-btns { display:flex; gap:8px; flex-wrap:wrap; }
+  .row-btns .btn { flex:0 0 auto; }
+
+  .track { display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--line); }
+  .track:first-child { border-top:none; padding-top:0; }
+  .track .tn { flex:1; min-width:0; }
+  .track .tn b { display:block; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .track .tn span { font-size:12px; color:var(--mute); }
+  .track.cur .tn b { color:#fff; }
+
+  .admin-block { padding:16px 0; border-top:1px solid var(--line); }
+  .admin-block:first-of-type { border-top:none; padding-top:0; }
+  .admin-block h3 { margin:0 0 10px; font-size:15px; }
+  .hint { font-size:12px; color:var(--mute); margin:8px 0 0; line-height:1.4; }
+
+  .snow { position:fixed; inset:0; pointer-events:none; z-index:0; overflow:hidden; }
+  .flake { position:absolute; top:-30px; color:#fff; opacity:.7; animation:fall linear infinite; user-select:none; }
+  @keyframes fall { to { transform:translateY(110vh); } }
+  @media (prefers-reduced-motion:reduce) { .flake { display:none; } }
+</style>
+</head>
+<body class="page-app">
+<div id="topbar"></div>
+<div class="snow" id="snow"></div>
+<main class="wrap">
+  <section class="hero">
+    <h1>Новогодний эфир</h1>
+    <p id="status">Подключаемся к эфиру…</p>
+  </section>
+
+  <div class="live-grid single" id="grid">
+    <div>
+      <div class="screen" id="screen">
+        <div class="idle" id="idle"><div><b>Видео пока нет</b>Ждём, когда создатель включит трансляцию</div></div>
+        <div id="player" style="position:absolute;inset:0"></div>
+        <div class="enter" id="enter">
+          <div>
+            <p style="margin:0 0 14px;font-size:18px;font-weight:700">Новогодний эфир</p>
+            <button class="btn primary" id="enter-btn" type="button">Войти в эфир со звуком</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="now">
+        <div class="now-ico" aria-hidden="true">♪</div>
+        <div class="now-txt">
+          <b id="music-title">Музыки сейчас нет</b>
+          <span id="music-state"></span>
+        </div>
+        <span class="bal-chip" id="music-time" hidden>0:00</span>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <div class="card-head"><h2>Опросы</h2></div>
+        <div id="polls"></div>
+      </div>
+    </div>
+
+    <aside class="card" id="admin" hidden>
+      <h2 style="margin-bottom:14px">Управление эфиром</h2>
+
+      <div class="admin-block">
+        <h3>Видео</h3>
+        <div class="auth-form">
+          <input id="v-url" placeholder="Ссылка на YouTube или VK видео">
+          <input id="v-title" placeholder="Название (необязательно)" maxlength="120">
+          <div class="row-btns">
+            <button class="btn primary small" id="v-set" type="button">В эфир</button>
+            <button class="btn ghost small" id="v-stop" type="button">Убрать видео</button>
+          </div>
+        </div>
+        <p class="hint">Видео из VK должно быть открыто для показа на других сайтах. Если VK его не показывает, возьмите другое.</p>
+      </div>
+
+      <div class="admin-block">
+        <h3>Музыка</h3>
+        <div class="auth-form">
+          <input id="t-file" type="file" accept="audio/*">
+          <input id="t-title" placeholder="Название трека" maxlength="120">
+          <button class="btn primary small" id="t-upload" type="button" style="align-self:flex-start">Загрузить трек</button>
+        </div>
+        <p class="hint">MP3, M4A, OGG, WAV, до 4 МБ.</p>
+        <div id="tracks" style="margin-top:12px"></div>
+        <div class="row-btns" style="margin-top:10px">
+          <button class="btn ghost small" id="m-stop" type="button">Стоп музыка</button>
+        </div>
+      </div>
+
+      <div class="admin-block">
+        <h3>Новый опрос</h3>
+        <div class="auth-form">
+          <input id="p-q" placeholder="Вопрос" maxlength="300">
+          <textarea id="p-opts" placeholder="Варианты ответа, каждый с новой строки (от 2 до 8)"></textarea>
+          <button class="btn primary small" id="p-create" type="button" style="align-self:flex-start">Создать опрос</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+</main>
+<div id="toast"></div>
+<script src="common.js?v=4"></script>
+<script>
+  // ---------- состояние ----------
+  const S = {
+    isAdmin: false, entered: false, skew: 0,
+    stream: null, tracks: [],
+    videoKey: '', trackId: null, readyId: null, blobUrl: null,
+    pollKey: '',
+  };
+  const audio = new Audio();
+  audio.preload = 'auto';
+
+  // ---------- сеть: длинные запросы (загрузка и скачивание треков) ----------
+  async function rpcLong(name, body) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 120000);
+    let r;
+    try {
+      r = await fetch(SB.url + '/rest/v1/rpc/' + name, {
+        method: 'POST', signal: ctl.signal,
+        headers: { apikey: SB.key, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body || {}),
+      });
+    } catch (e) { throw new Error('Нет связи с сервером. Попробуйте ещё раз'); }
+    finally { clearTimeout(timer); }
+    const text = await r.text();
+    let data = null; try { data = text ? JSON.parse(text) : null; } catch (e) { /* не JSON */ }
+    if (!r.ok) throw new Error((data && data.message) || 'Ошибка ' + r.status);
+    return data;
+  }
+  const apiLong = (name, body = {}) => rpcLong(name, { p_token: token(), ...body });
+
+  // ---------- утилиты ----------
+  // Время от сервера: обрезаем микросекунды, чтобы Date.parse их понимал
+  const ts = s => Date.parse(String(s).replace(/(\.\d{3})\d+/, '$1'));
+  const fmtTime = s => { s = Math.floor(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+
+  // Текущая позиция трека, с учётом того, что сервер уже продвинул время
+  function expectedPos(m) {
+    let p = Number(m.pos) || 0;
+    if (m.playing) p += (Date.now() + S.skew - ts(m.changed_at)) / 1000;
+    return Math.max(0, p);
+  }
+
+  function parseVideo(raw) {
+    const s = (raw || '').trim();
+    let m = s.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+    if (m) return { kind: 'youtube', src: 'https://www.youtube.com/embed/' + m[1] + '?autoplay=1&rel=0' };
+
+    let oid = null, id = null, hash = null;
+    m = s.match(/(?:vk\.com\/video|[?&]z=video)(-?\d+)_(\d+)/);
+    if (m) { oid = m[1]; id = m[2]; }
+    else {
+      try {
+        const u = new URL(s);
+        if (/(^|\.)vk\.com$/.test(u.hostname) && u.pathname.startsWith('/video_ext.php')) {
+          oid = u.searchParams.get('oid'); id = u.searchParams.get('id'); hash = u.searchParams.get('hash');
+        }
+      } catch (e) { /* не ссылка */ }
+    }
+    if (oid && id && /^-?\d+$/.test(oid) && /^\d+$/.test(id)) {
+      const h = hash && /^[\w]+$/.test(hash) ? '&hash=' + hash : '';
+      return { kind: 'vk', src: 'https://vk.com/video_ext.php?oid=' + oid + '&id=' + id + h + '&autoplay=1' };
+    }
+    return null;
+  }
+
+  function fileToB64(f) {
+    return new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(String(r.result).split(',')[1]);
+      r.onerror = () => rej(new Error('Не удалось прочитать файл'));
+      r.readAsDataURL(f);
+    });
+  }
+  function b64ToBlob(b64, mime) {
+    const bin = atob(b64);
+    const u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return new Blob([u8], { type: mime });
+  }
+
+  // ---------- отображение эфира ----------
+  function renderStatus(d) {
+    let txt = 'Эфир пока не идёт. Скоро начнётся!';
+    if (d.video) txt = 'В эфире видео' + (d.video.title ? ': ' + d.video.title : '');
+    else if (d.music) txt = 'Звучит музыка';
+    $('#status').textContent = txt;
+  }
+
+  function renderScreen(v) {
+    $('#enter').hidden = S.entered;
+    $('#idle').hidden = !S.entered || !!v;
+    const key = S.entered && v ? v.src : '';
+    if (key !== S.videoKey) {
+      S.videoKey = key;
+      const p = $('#player'); p.replaceChildren();
+      if (key) {
+        const f = document.createElement('iframe');
+        f.src = key;
+        f.allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture';
+        f.allowFullscreen = true;
+        p.append(f);
+      }
+    }
+  }
+
+  function renderMusic(m) {
+    $('#music-title').textContent = m ? (m.title || 'Трек') : 'Музыки сейчас нет';
+    let state = '';
+    if (m) state = m.playing ? 'Звучит' : 'Пауза';
+    if (m && !S.entered) state += ' · войдите в эфир, чтобы слушать';
+    $('#music-state').textContent = state;
+    $('#music-time').hidden = !m;
+  }
+
+  function tick() {
+    const m = S.stream && S.stream.music;
+    if (m) $('#music-time').textContent = fmtTime(expectedPos(m));
+  }
+
+  // Синхронизация звука у каждого зрителя с состоянием сервера
+  async function syncMusic(m) {
+    if (!m) {
+      if (S.trackId !== null) {
+        audio.pause(); audio.removeAttribute('src'); audio.load();
+        S.trackId = null; S.readyId = null;
+      }
+      return;
+    }
+    if (m.track_id !== S.trackId) {
+      const id = m.track_id;
+      S.trackId = id; S.readyId = null;
+      try {
+        const d = await apiLong('ts_track_data', { p_id: id });
+        if (S.trackId !== id) return;                 // пока грузили, трек сменился
+        if (S.blobUrl) URL.revokeObjectURL(S.blobUrl);
+        S.blobUrl = URL.createObjectURL(b64ToBlob(d.data, d.mime));
+        audio.src = S.blobUrl;
+        S.readyId = id;
+      } catch (e) {
+        if (S.trackId === id) S.trackId = null;       // повторим на следующем опросе
+        return;
+      }
+    }
+    if (S.readyId !== m.track_id) return;
+
+    const want = expectedPos(m);
+    const canSeek = audio.readyState >= 1;
+    if (m.playing) {
+      if (audio.duration && want >= audio.duration) { if (!audio.paused) audio.pause(); return; }
+      if (canSeek && Math.abs(audio.currentTime - want) > 1.5) audio.currentTime = want;
+      if (audio.paused && S.entered) audio.play().catch(() => {});
+    } else {
+      if (!audio.paused) audio.pause();
+      if (canSeek && Math.abs(audio.currentTime - want) > 0.8) audio.currentTime = want;
+    }
+  }
+
+  // ---------- опрос состояния эфира ----------
+  async function refreshStream() {
+    const d = await api('ts_stream_get');
+    S.skew = ts(d.now) - Date.now();
+    S.stream = d;
+    renderStatus(d);
+    renderScreen(d.video);
+    renderMusic(d.music);
+    tick();
+    syncMusic(d.music);
+    if (S.isAdmin) renderTracks();
+  }
+
+  // ---------- опросы ----------
+  async function refreshPolls() {
+    const list = await api('ts_polls_list');
+    const key = JSON.stringify(list);
+    if (key === S.pollKey) return;
+    S.pollKey = key;
+    renderPolls(list);
+  }
+
+  function renderPolls(list) {
+    const box = $('#polls');
+    box.replaceChildren();
+    if (!list.length) { box.append(el('p', 'muted', 'Опросов пока нет')); return; }
+    list.forEach(p => {
+      const card = el('div', 'poll-item');
+      const total = Number(p.total) || 0;
+      card.append(el('div', 'poll-q', p.question));
+      card.append(el('div', 'poll-meta',
+        (p.closed ? 'Опрос закрыт · ' : '') + total + ' ' + plural(total, 'голос', 'голоса', 'голосов')));
+      (p.options || []).forEach(o => {
+        const votes = Number(o.votes) || 0;
+        const pct = total ? Math.round(votes * 100 / total) : 0;
+        const btn = el('button', 'opt' + (p.my_option === o.id ? ' mine' : ''));
+        btn.type = 'button';
+        btn.disabled = !!p.closed;
+        const fill = el('i', 'fill');
+        fill.style.width = pct + '%';
+        const lbl = el('span', 'lbl');
+        lbl.append(el('span', '', o.label), el('b', '', pct + '%'));
+        btn.append(fill, lbl);
+        btn.onclick = () => vote(p.id, o.id);
+        card.append(btn);
+      });
+      if (S.isAdmin) {
+        const bar = el('div', 'row-btns');
+        bar.style.marginTop = '10px';
+        const toggle = el('button', 'btn small ghost', p.closed ? 'Открыть' : 'Закрыть');
+        toggle.type = 'button';
+        toggle.onclick = () => managePoll(p.id, p.closed ? 'open' : 'close');
+        const del = el('button', 'btn small danger', 'Удалить');
+        del.type = 'button';
+        del.onclick = () => managePoll(p.id, 'delete');
+        bar.append(toggle, del);
+        card.append(bar);
+      }
+      box.append(card);
+    });
+  }
+
+  async function vote(pollId, optionId) {
+    try {
+      await api('ts_poll_vote', { p_poll_id: pollId, p_option_id: optionId });
+      S.pollKey = ''; await refreshPolls();
+    } catch (e) { toast(e.message, 'err'); }
+  }
+
+  async function managePoll(id, action) {
+    if (action === 'delete' && !confirm('Удалить опрос?')) return;
+    try {
+      await api('ts_poll_manage', { p_poll_id: id, p_action: action });
+      S.pollKey = ''; await refreshPolls();
+    } catch (e) { toast(e.message, 'err'); }
+  }
+
+  // ---------- управление (только создатель) ----------
+  async function loadTracks() {
+    S.tracks = await api('ts_tracks_list');
+    renderTracks();
+  }
+
+  function renderTracks() {
+    const box = $('#tracks');
+    const m = S.stream && S.stream.music;
+    box.replaceChildren();
+    if (!S.tracks.length) { box.append(el('p', 'muted', 'Треков пока нет')); return; }
+    S.tracks.forEach(t => {
+      const cur = !!m && m.track_id === t.id;
+      const playing = cur && m.playing;
+      const row = el('div', 'track' + (cur ? ' cur' : ''));
+      const tn = el('div', 'tn');
+      tn.append(el('b', '', t.title), el('span', '', (t.size_bytes / 1048576).toFixed(1) + ' МБ'));
+      const play = el('button', 'btn small ' + (cur ? 'primary' : 'ghost'), playing ? '⏸' : '▶');
+      play.type = 'button';
+      play.title = playing ? 'Пауза' : 'Играть';
+      play.onclick = () => musicToggle(t.id, cur, playing);
+      const del = el('button', 'btn small danger', '✕');
+      del.type = 'button';
+      del.title = 'Удалить трек';
+      del.onclick = () => deleteTrack(t.id, t.title);
+      row.append(tn, play, del);
+      box.append(row);
+    });
+  }
+
+  async function musicCtl(trackId, playing, pos) {
+    try {
+      await api('ts_music_control', { p_track_id: trackId, p_playing: playing, p_pos: pos });
+      await refreshStream();
+    } catch (e) { toast(e.message, 'err'); }
+  }
+
+  function musicToggle(id, cur, playing) {
+    const m = S.stream && S.stream.music;
+    if (cur && playing) return musicCtl(id, false, expectedPos(m));
+    if (cur) return musicCtl(id, true, expectedPos(m));   // продолжить с места паузы
+    return musicCtl(id, true, 0);                         // новый трек с начала
+  }
+
+  async function deleteTrack(id, title) {
+    if (!confirm('Удалить трек «' + title + '»?')) return;
+    try {
+      await api('ts_track_delete', { p_id: id });
+      toast('Трек удалён', 'ok');
+      await loadTracks(); await refreshStream();
+    } catch (e) { toast(e.message, 'err'); }
+  }
+
+  // ---------- обработчики админ-панели ----------
+  $('#v-set').onclick = async () => {
+    const v = parseVideo($('#v-url').value);
+    if (!v) return toast('Не вижу ссылку YouTube или VK. Скопируйте адрес видео', 'err');
+    try {
+      await api('ts_stream_set_video', { p_kind: v.kind, p_src: v.src, p_title: $('#v-title').value.trim() || null });
+      toast('Видео в эфире', 'ok');
+      await refreshStream();
+    } catch (e) { toast(e.message, 'err'); }
+  };
+  $('#v-stop').onclick = async () => {
+    try {
+      await api('ts_stream_set_video', { p_kind: null, p_src: null, p_title: null });
+      toast('Видео убрано', 'ok'); await refreshStream();
+    } catch (e) { toast(e.message, 'err'); }
+  };
+
+  $('#m-stop').onclick = () => musicCtl(null, false, 0);
+
+  $('#t-upload').onclick = async () => {
+    const f = $('#t-file').files[0];
+    if (!f) return toast('Выберите аудиофайл', 'err');
+    if (f.size > 4 * 1024 * 1024) return toast('Файл больше 4 МБ. Возьмите сжатый MP3', 'err');
+    const btn = $('#t-upload');
+    btn.disabled = true; btn.textContent = 'Загружаю…';
+    try {
+      const b64 = await fileToB64(f);
+      const title = $('#t-title').value.trim() || f.name.replace(/\.[^.]+$/, '');
+      const mime = f.type && f.type.startsWith('audio/') ? f.type : 'audio/mpeg';
+      await apiLong('ts_track_add', { p_title: title, p_mime: mime, p_data: b64 });
+      $('#t-file').value = ''; $('#t-title').value = '';
+      toast('Трек загружен', 'ok');
+      await loadTracks();
+    } catch (e) { toast(e.message, 'err'); }
+    finally { btn.disabled = false; btn.textContent = 'Загрузить трек'; }
+  };
+
+  $('#p-create').onclick = async () => {
+    const q = $('#p-q').value.trim();
+    const opts = $('#p-opts').value.split('\n').map(s => s.trim()).filter(Boolean);
+    if (!q) return toast('Напишите вопрос', 'err');
+    if (opts.length < 2 || opts.length > 8) return toast('Нужно от 2 до 8 вариантов', 'err');
+    try {
+      await api('ts_poll_create', { p_question: q, p_options: opts });
+      $('#p-q').value = ''; $('#p-opts').value = '';
+      toast('Опрос создан', 'ok');
+      S.pollKey = ''; await refreshPolls();
+    } catch (e) { toast(e.message, 'err'); }
+  };
+
+  // ---------- вход в эфир (нужен клик: браузер не даёт звук без действия пользователя) ----------
+  $('#enter-btn').onclick = () => {
+    S.entered = true; S.videoKey = null;
+    audio.play().catch(() => {});   // разблокирует звук для дальнейшей синхронизации
+    refreshStream().catch(e => toast(e.message, 'err'));
+  };
+
+  // ---------- снег ----------
+  function snow() {
+    const box = $('#snow');
+    for (let i = 0; i < 28; i++) {
+      const f = el('span', 'flake', '❄');
+      f.style.left = (Math.random() * 100) + 'vw';
+      f.style.fontSize = (8 + Math.random() * 12) + 'px';
+      f.style.animationDuration = (9 + Math.random() * 12) + 's';
+      f.style.animationDelay = (-Math.random() * 20) + 's';
+      box.append(f);
+    }
+  }
+
+  // ---------- запуск ----------
+  (async function () {
+    const me = await boot('live');
+    S.isAdmin = !!me.is_admin;
+    $('#admin').hidden = !S.isAdmin;
+    $('#grid').classList.toggle('single', !S.isAdmin);
+    snow();
+
+    await refreshStream().catch(e => toast(e.message, 'err'));
+    refreshPolls().catch(() => {});
+    if (S.isAdmin) loadTracks().catch(() => {});
+
+    setInterval(() => refreshStream().catch(() => {}), 3000);
+    setInterval(() => refreshPolls().catch(() => {}), 5000);
+    setInterval(tick, 1000);
+  })();
+</script>
+</body>
+</html>

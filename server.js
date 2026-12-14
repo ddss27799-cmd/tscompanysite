@@ -25,7 +25,7 @@ const MIME = {
 function staticPath(p) {
   const allowed = {
     '/': 'index.html', '/index.html': 'index.html', '/welcome.html': 'welcome.html',
-    '/home.html': 'home.html', '/version.json': 'version.json', '/style.css': 'style.css',
+    '/home.html': 'home.html', '/live.html': 'live.html', '/version.json': 'version.json', '/style.css': 'style.css',
     '/common.js': 'common.js', '/loading.jpg': 'loading.jpg', '/bg.jpg': 'bg.jpg', '/home.jpg': 'home.jpg',
   };
   return allowed[p] || null;   // server.js и supabase.sql наружу не отдаём

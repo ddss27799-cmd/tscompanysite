@@ -1,5 +1,5 @@
 // Общие функции для всех страниц. Подключается: <script src="common.js?v=4">
-const APP_VERSION = '3.1.0';   // поднимайте вместе с version.json
+const APP_VERSION = '3.2.0';   // поднимайте вместе с version.json
 // Публичный ключ (publishable) можно хранить в коде сайта. Один проект на всё.
 const SB = { url: 'https://tknqsggjidearkzjgiuo.supabase.co', key: 'sb_publishable_3TfTh6bvDeSxTRjrTymmeQ_1UR9-rdb' };
 const NET_TIMEOUT = 10000;
@@ -99,6 +99,7 @@ const NAV = [
   ['home', 'Главная', 'home.html', '<img class="nav-icon" src="icon-home.png" alt="">'],
   ['games', 'Игры', 'games.html', '<img class="nav-icon" src="icon-games.png" alt="">'],
   ['groups', 'Группы', 'groups.html', '<img class="nav-icon" src="icon-groups.png" alt="">'],
+  ['live', 'Эфир', 'live.html', '<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6M12 17v4"/></svg>'],
   ['prizes', 'Призы', 'prizes.html', '<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8"/></svg>'],
 ];
 function renderTopbar(active, me) {
